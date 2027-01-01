@@ -32,6 +32,11 @@ class DepositStore(context: Context) {
                     staged[credit.key] = old.copy(source = JOB1, amount = credit.amount, date = maxOf(old.date, date),
                         status = if (askFirst) Status.PENDING else Status.COUNTED)
                 credit.source == JOB1 && old == null -> {
+                    val ref = credit.key.substringAfter("GREEN-SPOON-", "")
+                    val legacy = if (ref.isNotBlank()) all().firstOrNull {
+                        it.source == JOB1_LEGACY && it.id.endsWith(ref)
+                    } else null
+                    if (legacy != null) editor.remove(legacy.id)
                     staged[credit.key] = Deposit(credit.key, JOB1, credit.amount, date,
                         if (askFirst) Status.PENDING else Status.COUNTED)
                     added++
@@ -64,6 +69,11 @@ class DepositStore(context: Context) {
         save(Deposit("MANUAL-$date", SAVING, amount, date, Status.COUNTED))
 
     fun setStatus(d: Deposit, status: Status) = save(d.copy(status = status))
+
+    /** Only user-verified older M-Pesa entries may be moved into the Green Spoon stream. */
+    fun classifyAsGreenSpoon(d: Deposit) {
+        if (d.source == JOB1_LEGACY) save(d.copy(source = JOB1))
+    }
 
     /** Forgets SMS records before a rescan. Manual entries and ignored items are kept. */
     fun clearImported() {
