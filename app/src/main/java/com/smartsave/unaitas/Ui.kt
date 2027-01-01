@@ -21,6 +21,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,12 +65,14 @@ private val Red = Color(0xFFB45B5B)
 private val Page = Color(0xFFF4F6F8)
 private val Muted = Color(0xFF687782)
 private val Border = Color(0xFFE2E8EC)
+private val Mint = Color(0xFF8FD9A8)
+private val Blue = Color(0xFF3B74C4)
 
 fun ksh(amount: Double): String = "KSh " + NumberFormat.getNumberInstance(Locale("en", "KE"))
     .apply { maximumFractionDigits = if (amount % 1.0 == 0.0) 0 else 2 }.format(amount)
 
 private enum class Tab(val label: String, val icon: String) {
-    HOME("Home", "⌂"), REPORTS("Analysis", "▤"), GOALS("Goals", "◎"), PROFILE("Profile", "⚙")
+    HOME("Dashboard", "⌂"), ACTIVITY("Transactions", "≡"), REPORTS("Reports", "▥"), GOALS("Goals", "◎"), PROFILE("Profile", "☺")
 }
 
 @Composable
@@ -78,11 +83,17 @@ fun SmartSaveApp(state: UiState, actions: Actions, today: LocalDate = LocalDate.
         Scaffold(
             containerColor = Page,
             bottomBar = {
-                NavigationBar(containerColor = Color.White) {
+                NavigationBar(containerColor = DarkGreen) {
                     Tab.entries.forEach {
                         NavigationBarItem(
                             selected = tab == it, onClick = { tab = it },
-                            icon = { Text(it.icon, fontSize = 21.sp, fontWeight = FontWeight.Medium) }, label = { Text(it.label) },
+                            icon = { Text(it.icon, fontSize = 21.sp) },
+                            label = { Text(it.label, fontSize = 10.sp, maxLines = 1) },
+                            modifier = Modifier.testTag("tab_${it.name}"),
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = DarkGreen, selectedTextColor = Color.White, indicatorColor = Mint,
+                                unselectedIconColor = Color.White.copy(alpha = .75f), unselectedTextColor = Color.White.copy(alpha = .75f),
+                            ),
                         )
                     }
                 }
@@ -97,6 +108,7 @@ fun SmartSaveApp(state: UiState, actions: Actions, today: LocalDate = LocalDate.
                 item { Header { tab = Tab.PROFILE } }
                 when (tab) {
                     Tab.HOME -> home(state, actions, today, { tab = it }, { showAdd = true })
+                    Tab.ACTIVITY -> transactions(state, actions)
                     Tab.REPORTS -> reports(state, actions, today)
                     Tab.GOALS -> goals(state, actions, today) { showAdd = true }
                     Tab.PROFILE -> profile(state, actions)
@@ -111,22 +123,51 @@ fun SmartSaveApp(state: UiState, actions: Actions, today: LocalDate = LocalDate.
 }
 
 @Composable
-private fun Header(onSettings: () -> Unit) {
+private fun Header(onProfile: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(DarkGreen).statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("SMARTSAVE", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text("UNAITAS  •  PERSONAL FINANCE", color = Color(0xFFB8D7D2), fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
+        Box(Modifier.size(48.dp).clip(CircleShape).background(Green), contentAlignment = Alignment.Center) {
+            Text("S", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text("SmartSave", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Unaitas", color = Mint, fontSize = 15.sp)
+            Text("Plan • Save • Grow", color = Color.White.copy(alpha = .7f), fontSize = 11.sp)
         }
         Surface(
-            modifier = Modifier.size(42.dp).clickable(onClickLabel = "Settings", onClick = onSettings),
+            modifier = Modifier.size(42.dp).clickable(onClickLabel = "Profile", onClick = onProfile),
             shape = CircleShape, color = Color.White.copy(alpha = .12f),
-        ) { Box(contentAlignment = Alignment.Center) { Text("⚙", color = Color.White, fontSize = 20.sp) } }
+        ) { Box(contentAlignment = Alignment.Center) { Text("☺", color = Color.White, fontSize = 22.sp) } }
     }
 }
+
+/** Coin stacks and a sprout, drawn in code so no image files are needed. */
+@Composable
+private fun Coins(modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        listOf(2, 4, 6).forEachIndexed { column, count ->
+            repeat(count) { level ->
+                drawOval(Yellow, Offset(w * .34f * column, h - h * .09f * (level + 1)), Size(w * .3f, h * .11f))
+            }
+        }
+        val x = w * .83f
+        drawLine(Mint, Offset(x, h * .45f), Offset(x, h * .2f), strokeWidth = w * .04f)
+        listOf(-1f, 1f).forEach { side ->
+            drawPath(Path().apply {
+                moveTo(x, h * .28f)
+                quadraticBezierTo(x + side * w * .08f, h * .04f, x + side * w * .2f, h * .1f)
+                quadraticBezierTo(x + side * w * .15f, h * .28f, x, h * .28f)
+                close()
+            }, Mint)
+        }
+    }
+}
+
 @Composable
 private fun Panel(modifier: Modifier = Modifier, color: Color = Color.White, content: @Composable ColumnScope.() -> Unit) {
     Card(
@@ -195,21 +236,28 @@ private fun LazyListScope.home(
     state: UiState, actions: Actions, today: LocalDate, go: (Tab) -> Unit, add: () -> Unit,
 ) {
     val plan = Insights.plan(state.deposits, state.settings.target, today)
-    val job1Estimate = Insights.job1Estimate(state.deposits, state.settings)
+    val recentPay = Insights.lastTwoWeeks(state.deposits, today)
+    val estimate = Insights.job1Estimate(recentPay, state.settings)
+    val gap = estimate.essentials + estimate.reserve - estimate.income
     item {
-        Panel(side, Green) {
-            Text("Total Savings ${today.year}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text(ksh(plan.saved), color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
-            LinearProgressIndicator(
-                progress = { plan.progress }, modifier = Modifier.fillMaxWidth().height(8.dp),
-                color = Yellow, trackColor = Color.White.copy(alpha = .3f),
-            )
-            Text("of ${ksh(state.settings.target)} goal", color = Color.White)
-            Text(
-                if (plan.onTrack) "On track — keep building your savings." else "${ksh(plan.expected - plan.saved)} behind schedule",
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(PaleGreen).padding(8.dp),
-                color = DarkGreen, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-            )
+        Card(side.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = DarkGreen)) {
+            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Estimated amount you can save", color = Color.White, fontSize = 14.sp)
+                    Text(ksh(estimate.available), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Green Spoon pay, this week and last", color = Color.White.copy(alpha = .75f), fontSize = 12.sp)
+                    Text(
+                        when {
+                            estimate.income == 0.0 -> "No confirmed pay yet"
+                            gap > 0 -> "Short by ${ksh(gap)}"
+                            else -> "Budget and reserve covered"
+                        },
+                        Modifier.clip(RoundedCornerShape(50)).background(PaleGreen).padding(horizontal = 12.dp, vertical = 5.dp),
+                        color = if (gap > 0) Red else DarkGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    )
+                }
+                Coins(Modifier.size(84.dp))
+            }
         }
     }
     if (!state.smsAllowed) item {
@@ -221,19 +269,50 @@ private fun LazyListScope.home(
         }
     }
     item {
-        var period by rememberSaveable { mutableStateOf(Period.YEAR) }
-        Column(side, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Period.entries.forEach { FilterChip(period == it, { period = it }, { Text(it.label) }) }
+        Row(side, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(Triple(JOB1, "Green Spoon", Green), Triple(JOB2, "Equity Bank", Blue)).forEach { (source, title, accent) ->
+                val rows = recentPay.filter { it.source == source && it.status == Status.COUNTED }
+                Panel(Modifier.weight(1f).clickable { go(Tab.ACTIVITY) }) {
+                    Text(title, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(ksh(rows.sumOf { it.amount }), color = DarkGreen, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("${rows.size} payment(s) in 2 weeks", color = Muted, fontSize = 11.sp)
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(JOB1 to "Green Spoon", JOB2 to "Equity").forEach { (source, title) ->
-                    Panel(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Badge(source)
-                            Column(Modifier.padding(start = 8.dp)) { Text(title, fontWeight = FontWeight.Bold); Text("Income", color = Muted) }
+        }
+    }
+    item {
+        Panel(side) {
+            SectionHeader("Two-week overview", "View report") { go(Tab.REPORTS) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Donut(estimate)
+                Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Legend("Can save", estimate.available, Green)
+                    Legend("Expenses", estimate.essentials, Blue)
+                    Legend("Reserve", estimate.reserve, DarkGreen)
+                    HorizontalDivider(color = Border)
+                    Legend("Income", estimate.income, Color.Transparent)
+                }
+            }
+            Text("Expenses are your budget for ${estimate.weeks} paid week(s), not actual spending.", color = Muted, fontSize = 11.sp)
+            if (estimate.pending > 0) Text("Awaiting Green Spoon match: ${ksh(estimate.pending)} (not counted)", color = Color(0xFF9A6500), fontSize = 12.sp)
+        }
+    }
+    item {
+        val s = state.settings
+        val perMonth = 2 / 4.345
+        val budget = listOf(
+            "Bike loan" to s.bikeLoanWeekly * 2, "Rent" to s.rentMonthly * perMonth, "Food" to s.foodMonthly * perMonth,
+            "Electricity" to s.electricityWeekly * 2, "Airtime" to s.airtimeMonthly * perMonth, "Cash reserve" to s.cashReserveWeekly * 2,
+        )
+        Panel(side) {
+            SectionHeader("Budget per 2 weeks", "Edit") { go(Tab.PROFILE) }
+            budget.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { (label, amount) ->
+                        Column(Modifier.weight(1f)) {
+                            Text(label, color = Muted, fontSize = 12.sp)
+                            Text(ksh(kotlin.math.round(amount)), color = DarkGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
-                        Text(ksh(Insights.total(state.deposits, source, period, today)), color = DarkGreen, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -241,70 +320,92 @@ private fun LazyListScope.home(
     }
     item {
         Panel(side) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Title("Recent transactions")
-                TextButton({ go(Tab.REPORTS) }) { Text("View All →") }
-            }
+            SectionHeader("Recent transactions", "View all") { go(Tab.ACTIVITY) }
             val recent = state.deposits.filter { it.status != Status.IGNORED }.take(3)
             if (recent.isEmpty()) Text(if (state.scanning) "Reading your messages…" else "No deposits detected yet.", color = Muted)
-            recent.forEach { DepositRow(it, null); HorizontalDivider() }
+            recent.forEach { DepositRow(it, null); HorizontalDivider(color = Border) }
         }
     }
     item {
-        Panel(side) {
-            Title("Green Spoon · Estimated savings")
-            Text("Confirmed Green Spoon Openfloat payments", color = Muted, fontSize = 13.sp)
-            Text(ksh(job1Estimate.income), color = DarkGreen, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Based on ${job1Estimate.weeks} distinct income week(s)", color = Muted, fontSize = 12.sp)
-            HorizontalDivider(color = Border)
-            EstimateLine("Bike loan", state.settings.bikeLoanWeekly * job1Estimate.weeks)
-            EstimateLine("Rent allocation", state.settings.rentMonthly / 4.345 * job1Estimate.weeks)
-            EstimateLine("Food allocation", state.settings.foodMonthly / 4.345 * job1Estimate.weeks)
-            EstimateLine("Electricity", state.settings.electricityWeekly * job1Estimate.weeks)
-            EstimateLine("Airtime allocation", state.settings.airtimeMonthly / 4.345 * job1Estimate.weeks)
-            EstimateLine("Essential expenses", job1Estimate.essentials, true)
-            EstimateLine("Cash reserve", job1Estimate.reserve)
-            HorizontalDivider()
-            Text("Estimated amount available to save", fontWeight = FontWeight.Bold)
-            Text(ksh(job1Estimate.available), color = Green, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-            if (job1Estimate.pending > 0) Text("PesaPal receipts awaiting Green Spoon/Openfloat match: ${ksh(job1Estimate.pending)}", color = Color(0xFF9A6500))
-            Text("Planning estimate only. No money is moved to Unaitas.", color = Muted, fontSize = 12.sp)
+        Panel(side.clickable { go(Tab.GOALS) }, PaleGreen) {
+            Title("${ksh(state.settings.target)} goal for ${today.year}")
+            LinearProgressIndicator(progress = { plan.progress }, modifier = Modifier.fillMaxWidth().height(8.dp))
+            Text("${ksh(plan.saved)} saved · ${"%.1f".format(Locale.UK, plan.progress * 100)}%", fontWeight = FontWeight.Bold)
+            Text(
+                if (plan.remaining == 0.0) "Goal reached." else "Needs ${ksh(plan.weekly)} a week from now.",
+                color = Muted, fontSize = 13.sp,
+            )
         }
     }
     item {
-        Panel(side, PaleGreen) {
-            Title("Savings recommendation")
-            if (plan.remaining == 0.0) Text("Goal reached. Well done!")
-            else {
-                Text("Save today: ${ksh(plan.daily)}", color = DarkGreen, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Set aside ${ksh(plan.weekly)} per week to reach your annual goal.")
-            }
-            Button(add) { Text("I saved — record it") }
-        }
-    }
-    item {
-        Column(side, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Title("Quick actions")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Quick("SMS", if (state.smsAllowed) "Scan SMS" else "Enable SMS", if (state.smsAllowed) actions.scan else actions.enableSms)
-                Quick("CALC", "Savings Calculator") { go(Tab.GOALS) }
-                Quick("DATA", "View Reports") { go(Tab.REPORTS) }
-                Quick("SET", "App Settings") { go(Tab.PROFILE) }
+        Row(side, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(add, Modifier.weight(1f)) { Text("Record saving") }
+            OutlinedButton(if (state.smsAllowed) actions.scan else actions.enableSms, Modifier.weight(1f), enabled = !state.scanning) {
+                Text(if (state.smsAllowed) "Scan SMS" else "Enable SMS")
             }
         }
     }
 }
 
 @Composable
-private fun RowScope.Quick(icon: String, label: String, onClick: () -> Unit) {
-    Card(
-        onClick, Modifier.weight(1f).height(96.dp), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-    ) {
-        Column(Modifier.fillMaxSize().padding(4.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-            Text(icon, fontSize = 26.sp)
-            Text(label, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
+private fun SectionHeader(title: String, action: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Title(title)
+        TextButton(onClick) { Text("$action →") }
+    }
+}
+
+@Composable
+private fun Legend(label: String, amount: Double, color: Color) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+        Text(label, Modifier.weight(1f).padding(start = 6.dp), fontSize = 12.sp)
+        Text(ksh(kotlin.math.round(amount)), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Shows how income splits. The centre is the share of income that can be saved. */
+@Composable
+private fun Donut(e: Job1Estimate) {
+    val total = maxOf(e.income, e.essentials + e.reserve)
+    val rate = if (e.income > 0) kotlin.math.round(e.available / e.income * 100).toInt() else 0
+    Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(9.dp)) {
+            val ring = Stroke(16.dp.toPx())
+            drawArc(Border, 0f, 360f, false, style = ring)
+            if (total > 0) {
+                var start = -90f
+                listOf(e.available to Green, e.essentials to Blue, e.reserve to DarkGreen).forEach { (value, color) ->
+                    val sweep = (value / total * 360).toFloat()
+                    drawArc(color, start, sweep, false, style = ring)
+                    start += sweep
+                }
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("$rate%", color = DarkGreen, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text("can save", color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+private fun LazyListScope.transactions(state: UiState, actions: Actions) {
+    item { Column(side) { Title("Income and SACCO savings (${state.deposits.size})") } }
+    if (state.deposits.isEmpty()) item { Panel(side) { Text("No deposits detected yet.", color = Muted) } }
+    items(state.deposits, key = { it.id }) { Panel(side) { DepositRow(it, actions) } }
+    item {
+        Panel(side) {
+            Title("Recent outgoing activity")
+            if (state.activities.isEmpty()) Text("No outgoing transactions recognised yet.", color = Muted)
+            state.activities.take(30).forEach { activity ->
+                Text(activity.kind.name.replace("_", " "), fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(activity.recipient.ifBlank { activity.source }, Modifier.weight(1f), color = Muted, fontSize = 12.sp)
+                    Text(ksh(activity.amount), fontWeight = FontWeight.Bold)
+                }
+                Text(Instant.ofEpochMilli(activity.date).atZone(NAIROBI).format(whenFormat), color = Muted, fontSize = 11.sp)
+                HorizontalDivider(color = Border)
+            }
         }
     }
 }
@@ -417,22 +518,6 @@ private fun LazyListScope.reports(state: UiState, actions: Actions, today: Local
             EstimateLine("Planned monthly expenses", monthly, true)
         }
     }
-    item {
-        Panel(side) {
-            Title("Recent outgoing activity")
-            outgoing.take(30).forEach { activity ->
-                Text(activity.kind.name.replace("_", " "), fontWeight = FontWeight.SemiBold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(activity.recipient.ifBlank { activity.source }, Modifier.weight(1f), color = Muted, fontSize = 12.sp)
-                    Text(ksh(activity.amount), fontWeight = FontWeight.Bold)
-                }
-                Text(Instant.ofEpochMilli(activity.date).atZone(NAIROBI).format(whenFormat), color = Muted, fontSize = 11.sp)
-                HorizontalDivider(color = Border)
-            }
-        }
-    }
-    item { Column(side) { Title("Income and SACCO savings records") } }
-    items(state.deposits, key = { it.id }) { Panel(side) { DepositRow(it, actions) } }
 }
 
 private fun LazyListScope.goals(state: UiState, actions: Actions, today: LocalDate, add: () -> Unit) {
