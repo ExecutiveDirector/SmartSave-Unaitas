@@ -19,12 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -109,7 +107,7 @@ fun SmartSaveApp(state: UiState, actions: Actions, today: LocalDate = LocalDate.
                 when (tab) {
                     Tab.HOME -> home(state, actions, today, { tab = it }, { showAdd = true })
                     Tab.ACTIVITY -> transactions(state, actions)
-                    Tab.REPORTS -> reports(state, actions, today)
+                    Tab.REPORTS -> reports(state, today)
                     Tab.GOALS -> goals(state, actions, today) { showAdd = true }
                     Tab.PROFILE -> profile(state, actions)
                 }
@@ -410,7 +408,7 @@ private fun LazyListScope.transactions(state: UiState, actions: Actions) {
     }
 }
 
-private fun LazyListScope.reports(state: UiState, actions: Actions, today: LocalDate) {
+private fun LazyListScope.reports(state: UiState, today: LocalDate) {
     val counted = state.deposits.filter { it.status == Status.COUNTED }
     val green = counted.filter { it.source == JOB1 }.sumOf { it.amount }
     val equity = counted.filter { it.source == JOB2 }.sumOf { it.amount }
