@@ -41,6 +41,12 @@ object Insights {
         val reserve = weeks * settings.cashReserveWeekly
         return Job1Estimate(income, essentials, reserve, (income - essentials - reserve).coerceAtLeast(0.0), pending, weeks)
     }
+    /** Deposits dated in the current or previous Monday-to-Sunday week. */
+    fun lastTwoWeeks(list: List<Deposit>, today: LocalDate): List<Deposit> {
+        val start = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1)
+        return list.filter { !it.day().isBefore(start) && !it.day().isAfter(today) }
+    }
+
     fun total(list: List<Deposit>, source: String, period: Period, today: LocalDate): Double =
         list.filter { it.status == Status.COUNTED && it.source == source }.filter {
             when (period) {
