@@ -61,9 +61,9 @@ class SmsParserTest {
     @Test fun failedTransactionIgnored() =
         assertNull(SmsParser.parse("MPESA", "Failed. Ksh500.00 sent to UNAITAS SACCO"))
 
-    @Test fun sameMessageSameKey() {
+    @Test fun ordinaryMpesaSenderCreditIsExcludedButEquityFingerprintIsStable() {
         val body = "QWE1234567 Confirmed.You have received Ksh10.00 from X"
-        assertEquals("JOB1_MPESA-QWE1234567", SmsParser.parse("MPESA", body)!!.key)
+        assertNull(SmsParser.parse("MPESA", body))
         val equity = "KES 5 credited to your account"
         assertEquals(SmsParser.parse("EquityBank", equity)!!.key, SmsParser.parse("Equity Bank", equity)!!.key)
     }
