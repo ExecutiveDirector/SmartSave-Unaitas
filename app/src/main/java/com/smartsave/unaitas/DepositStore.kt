@@ -37,7 +37,7 @@ class DepositStore(context: Context) {
         } else {
             // Openfloat and M-Pesa alerts with the same M-Pesa reference are one payment.
             old.copy(
-                source = credit.source,
+                source = if (old.source == JOB1 || credit.source == JOB1) JOB1 else credit.source,
                 amount = if (credit.confirmed) credit.amount else old.amount,
                 date = if (credit.confirmed) date else old.date,
                 confirmed = old.confirmed || credit.confirmed,
