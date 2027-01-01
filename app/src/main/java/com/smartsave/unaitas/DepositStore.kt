@@ -2,29 +2,61 @@ package com.smartsave.unaitas
 
 import android.content.Context
 
-data class Deposit(val id: String, val source: String, val amount: Double, val date: Long, val confirmed: Boolean)
+data class Deposit(
+    val id: String,
+    val source: String,
+    val amount: Double,
+    val date: Long,
+    val confirmed: Boolean,
+    val reference: String = ""
+)
 
-// Only source, amount and time are stored. The SMS text is never saved.
+// Stores transaction metadata only; the original SMS body is never retained.
 class DepositStore(context: Context) {
     private val prefs = context.getSharedPreferences("smartsave_v2", Context.MODE_PRIVATE)
 
     fun all(): List<Deposit> = prefs.all.mapNotNull { (id, value) ->
         val p = (value as? String)?.split("|") ?: return@mapNotNull null
-        if (p.size != 4) return@mapNotNull null
-        Deposit(id, p[0], p[1].toDoubleOrNull() ?: return@mapNotNull null,
-            p[2].toLongOrNull() ?: return@mapNotNull null, p[3] == "1")
+        if (p.size < 4) return@mapNotNull null
+        Deposit(
+            id = id,
+            source = p[0],
+            amount = p[1].toDoubleOrNull() ?: return@mapNotNull null,
+            date = p[2].toLongOrNull() ?: return@mapNotNull null,
+            confirmed = p[3] == "1",
+            reference = p.getOrNull(4).orEmpty()
+        )
     }.sortedByDescending { it.date }
 
     fun add(credit: ParsedCredit, date: Long) {
-        // The same SMS delivered twice gets the same id.
-        val id = "${credit.source}-$date-${credit.amount}"
-        if (!prefs.contains(id)) save(Deposit(id, credit.source, credit.amount, date, false))
+        val reference = credit.reference.trim().uppercase()
+        val id = if (reference.isNotBlank()) "ref-$reference" else "${credit.source}-$date-${credit.amount}"
+        val old = read(id)
+        val merged = if (old == null) {
+            Deposit(id, credit.source, credit.amount, date, credit.confirmed, reference)
+        } else {
+            // Openfloat and M-Pesa alerts with the same M-Pesa reference are one payment.
+            old.copy(
+                source = credit.source,
+                amount = if (credit.confirmed) credit.amount else old.amount,
+                date = if (credit.confirmed) date else old.date,
+                confirmed = old.confirmed || credit.confirmed,
+                reference = reference.ifBlank { old.reference }
+            )
+        }
+        save(merged)
     }
 
     fun confirm(deposit: Deposit) = save(deposit.copy(confirmed = true))
-
     fun remove(deposit: Deposit) = prefs.edit().remove(deposit.id).apply()
 
+    private fun read(id: String): Deposit? {
+        val p = (prefs.getString(id, null) ?: return null).split("|")
+        if (p.size < 4) return null
+        return Deposit(id, p[0], p[1].toDoubleOrNull() ?: return null,
+            p[2].toLongOrNull() ?: return null, p[3] == "1", p.getOrNull(4).orEmpty())
+    }
+
     private fun save(d: Deposit) =
-        prefs.edit().putString(d.id, "${d.source}|${d.amount}|${d.date}|${if (d.confirmed) 1 else 0}").apply()
+        prefs.edit().putString(d.id, "${d.source}|${d.amount}|${d.date}|${if (d.confirmed) 1 else 0}|${d.reference}").apply()
 }
