@@ -160,13 +160,22 @@ private fun Title(text: String) = Text(text, fontSize = 18.sp, fontWeight = Font
 
 @Composable
 private fun Badge(source: String) {
-    val (letter, color) = when (source) { JOB1 -> "M" to Green; JOB2 -> "E" to Red; else -> "U" to Color(0xFFB88700) }
+    val (letter, color) = when (source) {
+        JOB1, JOB1_PENDING -> "G" to Green
+        JOB2 -> "E" to Red
+        else -> "U" to Color(0xFFB88700)
+    }
     Box(Modifier.size(44.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
         Text(letter, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
-private fun name(source: String) = when (source) { JOB1 -> "M-Pesa Deposit"; JOB2 -> "Equity Deposit"; else -> "Saved to Unaitas" }
+private fun name(source: String) = when (source) {
+    JOB1 -> "Green Spoon · Pesapal / Openfloat"
+    JOB1_PENDING -> "PesaPal receipt · awaiting Green Spoon match"
+    JOB2 -> "Equity Deposit"
+    else -> "Saved to Unaitas"
+}
 
 private val whenFormat = DateTimeFormatter.ofPattern("d MMM yyyy • hh:mm a", Locale.UK)
 
@@ -190,6 +199,7 @@ private fun LazyListScope.home(
     state: UiState, actions: Actions, today: LocalDate, go: (Tab) -> Unit, add: () -> Unit,
 ) {
     val plan = Insights.plan(state.deposits, state.settings.target, today)
+    val job1Estimate = Insights.job1Estimate(state.deposits, state.settings)
     item {
         Panel(side, Green) {
             Text("Total Savings ${today.year}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -221,7 +231,7 @@ private fun LazyListScope.home(
                 Period.entries.forEach { FilterChip(period == it, { period = it }, { Text(it.label) }) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(JOB1 to "M-Pesa", JOB2 to "Equity").forEach { (source, title) ->
+                listOf(JOB1 to "Green Spoon", JOB2 to "Equity").forEach { (source, title) ->
                     Panel(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Badge(source)
@@ -242,6 +252,20 @@ private fun LazyListScope.home(
             val recent = state.deposits.filter { it.status != Status.IGNORED }.take(3)
             if (recent.isEmpty()) Text(if (state.scanning) "Reading your messages…" else "No deposits detected yet.", color = Muted)
             recent.forEach { DepositRow(it, null); HorizontalDivider() }
+        }
+    }
+    item {
+        Panel(side) {
+            Title("Green Spoon · Estimated savings")
+            Text("Confirmed Green Spoon Openfloat payments", color = Muted, fontSize = 13.sp)
+            Text(ksh(job1Estimate.income), color = DarkGreen, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Essential expenses (${job1Estimate.weeks} income week(s)): ${ksh(job1Estimate.essentials)}")
+            Text("Cash reserve: ${ksh(job1Estimate.reserve)}")
+            HorizontalDivider()
+            Text("Estimated amount available to save", fontWeight = FontWeight.Bold)
+            Text(ksh(job1Estimate.available), color = Green, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+            if (job1Estimate.pending > 0) Text("PesaPal receipts awaiting Green Spoon/Openfloat match: ${ksh(job1Estimate.pending)}", color = Color(0xFF9A6500))
+            Text("This is an estimate, not a transfer to Unaitas.", color = Muted, fontSize = 12.sp)
         }
     }
     item {
@@ -324,10 +348,17 @@ private fun LazyListScope.profile(state: UiState, actions: Actions) {
         Panel(side) {
             Title("Profile")
             OutlinedTextField(s.name, { s = s.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Your name") }, singleLine = true)
-            Title("Income filters")
-            Text("Type employer names as they appear in the SMS, separated by commas. Blank counts all money received, including from friends.", color = Muted, fontSize = 13.sp)
-            OutlinedTextField(s.mpesaFilter, { s = s.copy(mpesaFilter = it) }, Modifier.fillMaxWidth(), label = { Text("M-Pesa employer") }, singleLine = true)
-            OutlinedTextField(s.equityFilter, { s = s.copy(equityFilter = it) }, Modifier.fillMaxWidth(), label = { Text("Equity employer") }, singleLine = true)
+            Title("Income separation")
+            Text("Job 1 is restricted to Green Spoon Ltd transfers via Openfloat. Matching PesaPal M-Pesa receipts are joined by their M-Pesa reference; unrelated M-Pesa deposits are excluded.", color = Muted, fontSize = 13.sp)
+            OutlinedTextField(s.equityFilter, { s = s.copy(equityFilter = it) }, Modifier.fillMaxWidth(), label = { Text("Equity employer filter") }, singleLine = true)
+            Title("Expense budget")
+            Text("Amounts are editable. Monthly bills are spread across 4.345 weeks for the savings estimate.", color = Muted, fontSize = 13.sp)
+            NumberField(s.bikeLoanWeekly.toLong().toString(), "Bike loan per week (KSh)") { s = s.copy(bikeLoanWeekly = it.toDoubleOrNull() ?: 0.0) }
+            NumberField(s.rentMonthly.toLong().toString(), "Rent per month (KSh)") { s = s.copy(rentMonthly = it.toDoubleOrNull() ?: 0.0) }
+            NumberField(s.foodMonthly.toLong().toString(), "Food per month (KSh)") { s = s.copy(foodMonthly = it.toDoubleOrNull() ?: 0.0) }
+            NumberField(s.electricityWeekly.toLong().toString(), "Electricity per week (KSh)") { s = s.copy(electricityWeekly = it.toDoubleOrNull() ?: 0.0) }
+            NumberField(s.airtimeMonthly.toLong().toString(), "Airtime per month (KSh)") { s = s.copy(airtimeMonthly = it.toDoubleOrNull() ?: 0.0) }
+            NumberField(s.cashReserveWeekly.toLong().toString(), "Cash reserve per week (KSh)") { s = s.copy(cashReserveWeekly = it.toDoubleOrNull() ?: 0.0) }
             Toggle("Ask before counting new deposits", s.askFirst) { s = s.copy(askFirst = it) }
             Toggle("Remind me Mondays, 5th and 20th", s.reminders) { s = s.copy(reminders = it) }
             Button({ actions.saveSettings(s) }) { Text("Save settings") }
