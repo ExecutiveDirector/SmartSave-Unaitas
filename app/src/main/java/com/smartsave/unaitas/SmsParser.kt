@@ -56,9 +56,13 @@ object SmsParser {
             body.contains("Safaricom Prepaid", true) &&
             body.contains("via Openfloat", true)
         ) {
-            val amount = amountRegex.find(body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: return null
-            val ref = rx("Ref\\s*:\\s*([A-Z0-9._-]+)").find(body)?.groupValues?.get(1) ?: return null
-            return if (amount > 0) ParsedCredit(JOB1_BENEFIT, amount, "OPENFLOAT-BILL-$ref") else null
+            val amountMatch = Regex("KES\\\\s*([0-9][0-9,]*(?:\\\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE).find(body)
+                ?: return null
+            val amount = amountMatch.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
+            val refMatch = Regex("\\bRef\\s*:\\s*([^\\s]+)", RegexOption.IGNORE_CASE).find(body)
+                ?: return null
+            val ref = refMatch.groupValues[1].trimEnd('.', ',', ';')
+            return if (amount > 0 && ref.isNotBlank()) ParsedCredit(JOB1_BENEFIT, amount, "OPENFLOAT-BILL-$ref") else null
         }
 
         val openfloat = greenSpoonOpenfloat.find(body)
