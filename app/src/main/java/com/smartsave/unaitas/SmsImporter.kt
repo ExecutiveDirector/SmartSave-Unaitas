@@ -34,8 +34,9 @@ object SmsImporter {
                 }
             }
         }
-        ActivityStore(context).addAll(activities)
-        return ScanResult(DepositStore(context).addAll(found, settings.askFirst), found.size + activities.size, unread)
+        val activityAdded = ActivityStore(context).addAll(activities)
+        val depositAdded = DepositStore(context).addAll(found, settings.askFirst)
+        return ScanResult(depositAdded + activityAdded, found.size + activities.size, unread)
     }
 
     fun mask(body: String) = body.replace(Regex("[0-9]"), "#")
