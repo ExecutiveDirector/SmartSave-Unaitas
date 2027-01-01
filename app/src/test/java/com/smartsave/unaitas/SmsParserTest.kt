@@ -4,12 +4,25 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-// Made-up messages. Replace with redacted real ones.
+// Synthetic examples only; validate against redacted real alerts before relying on them.
 class SmsParserTest {
     @Test fun mpesaReceived() = assertEquals(
         ParsedCredit(JOB1, 12500.0),
         SmsParser.parse("MPESA", "ABC123 Confirmed.You have received Ksh12,500.00 from JOHN DOE. New M-PESA balance is Ksh13,000.00")
     )
+
+    @Test fun pesapalSenderMappedToJob1() = assertEquals(
+        ParsedCredit(JOB1, 12500.0),
+        SmsParser.parse("PESAPAL", "Payment received. KES 12,500.00 credited to your account.")
+    )
+
+    @Test fun pesapalLtdSenderMappedToJob1() = assertEquals(
+        ParsedCredit(JOB1, 7500.0),
+        SmsParser.parse("PESAPAL LTD", "You have received Ksh 7,500.00.")
+    )
+
+    @Test fun pesapalDebitIgnored() =
+        assertNull(SmsParser.parse("PESAPAL LTD", "KES 500.00 debited from your account."))
 
     @Test fun equityCreditMentioningMpesaIsJob2() = assertEquals(
         ParsedCredit(JOB2, 8000.0),
