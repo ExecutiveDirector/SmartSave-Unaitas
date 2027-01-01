@@ -193,7 +193,8 @@ private fun DepositRow(d: Deposit, actions: Actions?) {
     }
     if (actions != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         if (d.source == JOB1_LEGACY) TextButton({ actions.classifyGreenSpoon(d) }) { Text("Verify Green Spoon") }
-        if (d.status != Status.COUNTED) TextButton({ actions.setStatus(d, Status.COUNTED) }) { Text("Count it") }
+        if (d.source != JOB1_PENDING && d.status != Status.COUNTED) TextButton({ actions.setStatus(d, Status.COUNTED) }) { Text("Count it") }
+        if (d.source == JOB1_PENDING) Text("Waiting for matching Green Spoon Openfloat notice", color = Muted, fontSize = 12.sp)
         if (d.status != Status.IGNORED) TextButton({ actions.setStatus(d, Status.IGNORED) }) { Text("Don't count") }
     }
 }
