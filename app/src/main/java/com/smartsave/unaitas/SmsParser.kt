@@ -2,6 +2,7 @@ package com.smartsave.unaitas
 
 import java.security.MessageDigest
 
+const val JOB1_LEGACY = "JOB1_MPESA"
 const val JOB1 = "JOB1_GREEN_SPOON"
 const val JOB1_PENDING = "JOB1_PESAPAL_PENDING"
 const val JOB2 = "JOB2_EQUITY"
