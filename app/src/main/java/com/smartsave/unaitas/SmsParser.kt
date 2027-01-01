@@ -47,24 +47,31 @@ object SmsParser {
 
     fun parse(sender: String, body: String): ParsedCredit? {
         val from = sender.trim().uppercase()
-        if (failed.containsMatchIn(body)) return null
 
         // Employer-paid airtime/bills are benefits, never cash income or personal cash spending.
+        // Parse this specific notice before generic failure/debit filtering.
         if (from in openfloatSenders &&
-            body.contains("Green Spoon Ltd", true) &&
-            body.contains("bill payment", true) &&
-            body.contains("Safaricom Prepaid", true) &&
-            body.contains("via Openfloat", true)
+            body.contains("Green Spoon Ltd", ignoreCase = true) &&
+            body.contains("bill payment", ignoreCase = true) &&
+            body.contains("Safaricom Prepaid", ignoreCase = true) &&
+            body.contains("Openfloat", ignoreCase = true)
         ) {
-            
-        val amountMatch = Regex("KES\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE).find(body)
-                    ?: return null
+            val amountMatch = Regex(
+                """KES\\s+([0-9][0-9,]*(?:\\.[0-9]{1,2})?)""",
+                RegexOption.IGNORE_CASE
+            ).find(body) ?: return null
             val amount = amountMatch.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
-            val refMatch = Regex("\\bRef\\s*:\\s*([^\\s]+)", RegexOption.IGNORE_CASE).find(body)
-                ?: return null
+            val refMatch = Regex(
+                """\\bRef:\\s*([A-Z0-9][A-Z0-9._-]*)""",
+                RegexOption.IGNORE_CASE
+            ).find(body) ?: return null
             val ref = refMatch.groupValues[1].trimEnd('.', ',', ';')
-            return if (amount > 0 && ref.isNotBlank()) ParsedCredit(JOB1_BENEFIT, amount, "OPENFLOAT-BILL-$ref") else null
+            return if (amount > 0 && ref.isNotBlank()) {
+                ParsedCredit(JOB1_BENEFIT, amount, "OPENFLOAT-BILL-$ref")
+            } else null
         }
+
+        if (failed.containsMatchIn(body)) return null
 
         val openfloat = greenSpoonOpenfloat.find(body)
         if (from in openfloatSenders && openfloat != null) {
