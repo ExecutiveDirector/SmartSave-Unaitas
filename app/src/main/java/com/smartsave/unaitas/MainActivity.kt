@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         store = DepositStore(this)
         settingsStore = SettingsStore(this)
-        state = UiState(deposits = store.all(), settings = settingsStore.load())
+        state = UiState(deposits = store.all(), activities = ActivityStore(this).all(), settings = settingsStore.load())
         val actions = Actions(
             enableSms = { smsPermission.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)) },
             scan = { scan(announce = true) },
@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
         state = state.copy(smsAllowed = allowed)
     }
 
-    private fun reload() { state = state.copy(deposits = store.all()) }
+    private fun reload() { state = state.copy(deposits = store.all(), activities = ActivityStore(this).all()) }
 
     private fun saveSettings(s: Settings) {
         settingsStore.save(s)

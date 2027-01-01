@@ -17,6 +17,12 @@ class SmsParserTest {
         SmsParser.parse("OPENFLOAT", "Green Spoon Ltd has transferred KES 9,650.00 to 254768608605 via Openfloat. Mpesa Ref: ULS1F84F1F")
     )
 
+
+    @Test fun greenSpoonOpenfloatAirtimeBillIsNonCashBenefit() = assertEquals(
+        ParsedCredit(JOB1_BENEFIT, 2100.0, "OPENFLOAT-BILL-R261229.1152.22002d"),
+        SmsParser.parse("OPENFLOAT", "Green Spoon Ltd has made a bill payment of KES 2,100.00 for Safaricom Prepaid 254768608605 via Openfloat. Ref: R261229.1152.22002d. For any queries, call us on+254709219000.")
+    )
+
     @Test fun pesapalReceiptWaitsForGreenSpoonOpenfloatMatch() = assertEquals(
         ParsedCredit(JOB1_PENDING, 9650.0, "GREEN-SPOON-ULS1F84F1F"),
         SmsParser.parse("MPESA", "ULS1F84F1F Confirmed.You have received Ksh9,650.00 from PesaPal Ltd 220112 on 28/12/26.")
