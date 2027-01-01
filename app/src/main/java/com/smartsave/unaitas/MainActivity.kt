@@ -91,6 +91,7 @@ private fun ksh(amount: Double): String =
 private fun label(source: String) = when (source) {
     JOB1 -> "Job 1 · Green Spoon / Pesapal"
     JOB1_LEGACY -> "Older M-Pesa record · Unclassified"
+    JOB1_UNMATCHED_PESAPAL -> "PesaPal receipt · Awaiting Green Spoon match"
     JOB2 -> "Job 2 · Equity · 5th & 20th"
     else -> "Other deposit"
 }
@@ -268,8 +269,8 @@ private fun Dashboard(
                         if (d.reference.isNotBlank()) Text("Reference: ${d.reference}", style = MaterialTheme.typography.bodySmall)
                         Text(if (d.confirmed) "Confirmed and included in income totals" else "Pending M-Pesa confirmation", color = if (d.confirmed) Color(0xFF087F68) else Color(0xFF9A6500), style = MaterialTheme.typography.labelMedium)
                         Row {
-                            if (d.source == JOB1_LEGACY) {
-                                TextButton(onClick = { onClassifyGreenSpoon(d) }) { Text("Mark Green Spoon") }
+                            if (d.source == JOB1_LEGACY || d.source == JOB1_UNMATCHED_PESAPAL) {
+                                TextButton(onClick = { onClassifyGreenSpoon(d) }) { Text("Verify Green Spoon") }
                             }
                             if (!d.confirmed && d.source != JOB1) TextButton(onClick = { onConfirm(d) }) { Text("Count it") }
                             TextButton(onClick = { onRemove(d) }) { Text("Remove") }
