@@ -179,6 +179,14 @@ private fun DepositRow(d: Deposit, actions: Actions?) {
     }
 }
 
+@Composable
+private fun EstimateLine(label: String, amount: Double, emphasis: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = if (emphasis) DarkGreen else Muted, fontWeight = if (emphasis) FontWeight.SemiBold else FontWeight.Normal, fontSize = 13.sp)
+        Text(ksh(amount), color = DarkGreen, fontWeight = if (emphasis) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp)
+    }
+}
+
 private fun LazyListScope.home(
     state: UiState, actions: Actions, today: LocalDate, go: (Tab) -> Unit, add: () -> Unit,
 ) {
@@ -243,8 +251,15 @@ private fun LazyListScope.home(
             Title("Green Spoon · Estimated savings")
             Text("Confirmed Green Spoon Openfloat payments", color = Muted, fontSize = 13.sp)
             Text(ksh(job1Estimate.income), color = DarkGreen, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Essential expenses (${job1Estimate.weeks} income week(s)): ${ksh(job1Estimate.essentials)}")
-            Text("Cash reserve: ${ksh(job1Estimate.reserve)}")
+            Text("Based on ${job1Estimate.weeks} distinct income week(s)", color = Muted, fontSize = 12.sp)
+            HorizontalDivider(color = Border)
+            EstimateLine("Bike loan", state.settings.bikeLoanWeekly * job1Estimate.weeks)
+            EstimateLine("Rent allocation", state.settings.rentMonthly / 4.345 * job1Estimate.weeks)
+            EstimateLine("Food allocation", state.settings.foodMonthly / 4.345 * job1Estimate.weeks)
+            EstimateLine("Electricity", state.settings.electricityWeekly * job1Estimate.weeks)
+            EstimateLine("Airtime allocation", state.settings.airtimeMonthly / 4.345 * job1Estimate.weeks)
+            EstimateLine("Essential expenses", job1Estimate.essentials, true)
+            EstimateLine("Cash reserve", job1Estimate.reserve)
             HorizontalDivider()
             Text("Estimated amount available to save", fontWeight = FontWeight.Bold)
             Text(ksh(job1Estimate.available), color = Green, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
