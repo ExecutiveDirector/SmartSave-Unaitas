@@ -47,6 +47,7 @@ class Actions(
     val openAppSettings: () -> Unit = {},
     val addSaving: (Double) -> Unit = {},
     val setStatus: (Deposit, Status) -> Unit = { _, _ -> },
+    val classifyGreenSpoon: (Deposit) -> Unit = {},
     val saveSettings: (Settings) -> Unit = {},
 )
 
@@ -171,6 +172,7 @@ private fun Badge(source: String) {
 }
 
 private fun name(source: String) = when (source) {
+    JOB1_LEGACY -> "Older M-Pesa credit · unverified"
     JOB1 -> "Green Spoon · Pesapal / Openfloat"
     JOB1_PENDING -> "PesaPal receipt · awaiting Green Spoon match"
     JOB2 -> "Equity Deposit"
@@ -190,6 +192,7 @@ private fun DepositRow(d: Deposit, actions: Actions?) {
         Text(ksh(d.amount), color = if (d.status == Status.COUNTED) DarkGreen else Muted, fontWeight = FontWeight.Bold)
     }
     if (actions != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        if (d.source == JOB1_LEGACY) TextButton({ actions.classifyGreenSpoon(d) }) { Text("Verify Green Spoon") }
         if (d.status != Status.COUNTED) TextButton({ actions.setStatus(d, Status.COUNTED) }) { Text("Count it") }
         if (d.status != Status.IGNORED) TextButton({ actions.setStatus(d, Status.IGNORED) }) { Text("Don't count") }
     }
