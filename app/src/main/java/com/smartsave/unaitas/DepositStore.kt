@@ -20,19 +20,44 @@ class DepositStore(context: Context) {
         )
     }.sortedByDescending { it.date }
 
-    /** Adds unseen transactions and returns how many were new. */
+    /** Adds unique transactions and merges Openfloat advice with its M-Pesa receipt by reference. */
     fun addAll(found: List<Pair<ParsedCredit, Long>>, askFirst: Boolean): Int {
         val editor = prefs.edit()
-        val seen = HashSet<String>()
+        val staged = linkedMapOf<String, Deposit>()
         var added = 0
         for ((credit, date) in found) {
-            if (prefs.contains(credit.key) || !seen.add(credit.key)) continue
-            val status = if (askFirst) Status.PENDING else Status.COUNTED
-            editor.putString(credit.key, encode(Deposit(credit.key, credit.source, credit.amount, date, status)))
-            added++
+            val old = staged[credit.key] ?: prefs.getString(credit.key, null)?.let { decode(credit.key, it) }
+            when {
+                credit.source == JOB1 && old?.source == JOB1_PENDING ->
+                    staged[credit.key] = old.copy(source = JOB1, amount = credit.amount, date = maxOf(old.date, date),
+                        status = if (askFirst) Status.PENDING else Status.COUNTED)
+                credit.source == JOB1 && old == null -> {
+                    staged[credit.key] = Deposit(credit.key, JOB1, credit.amount, date,
+                        if (askFirst) Status.PENDING else Status.COUNTED)
+                    added++
+                }
+                credit.source == JOB1_PENDING && old == null -> {
+                    staged[credit.key] = Deposit(credit.key, JOB1_PENDING, credit.amount, date, Status.PENDING)
+                    added++
+                }
+                old == null -> {
+                    staged[credit.key] = Deposit(credit.key, credit.source, credit.amount, date,
+                        if (askFirst) Status.PENDING else Status.COUNTED)
+                    added++
+                }
+            }
         }
+        staged.values.forEach { editor.putString(it.id, encode(it)) }
         editor.apply()
         return added
+    }
+
+    private fun decode(id: String, value: String): Deposit? {
+        val p = value.split("|")
+        if (p.size != 4) return null
+        return Deposit(id, p[0], p[1].toDoubleOrNull() ?: return null,
+            p[2].toLongOrNull() ?: return null,
+            Status.entries.getOrElse(p[3].toIntOrNull() ?: 0) { Status.PENDING })
     }
 
     fun addManualSaving(amount: Double, date: Long) =
@@ -58,6 +83,12 @@ data class Settings(
     val equityFilter: String = "",
     val name: String = "",
     val reminders: Boolean = false,
+    val bikeLoanWeekly: Double = 4550.0,
+    val rentMonthly: Double = 6000.0,
+    val foodMonthly: Double = 7500.0,
+    val electricityWeekly: Double = 250.0,
+    val airtimeMonthly: Double = 2100.0,
+    val cashReserveWeekly: Double = 650.0,
 ) {
     val filters get() = Filters(mpesaFilter, equityFilter)
 }
@@ -72,6 +103,12 @@ class SettingsStore(context: Context) {
         equityFilter = p.getString("equityFilter", "").orEmpty(),
         name = p.getString("name", "").orEmpty(),
         reminders = p.getBoolean("reminders", false),
+        bikeLoanWeekly = p.getString("bikeLoanWeekly", "4550")?.toDoubleOrNull() ?: 4550.0,
+        rentMonthly = p.getString("rentMonthly", "6000")?.toDoubleOrNull() ?: 6000.0,
+        foodMonthly = p.getString("foodMonthly", "7500")?.toDoubleOrNull() ?: 7500.0,
+        electricityWeekly = p.getString("electricityWeekly", "250")?.toDoubleOrNull() ?: 250.0,
+        airtimeMonthly = p.getString("airtimeMonthly", "2100")?.toDoubleOrNull() ?: 2100.0,
+        cashReserveWeekly = p.getString("cashReserveWeekly", "650")?.toDoubleOrNull() ?: 650.0,
     )
 
     fun save(s: Settings) = p.edit()
@@ -81,5 +118,11 @@ class SettingsStore(context: Context) {
         .putString("equityFilter", s.equityFilter)
         .putString("name", s.name)
         .putBoolean("reminders", s.reminders)
+        .putString("bikeLoanWeekly", s.bikeLoanWeekly.toString())
+        .putString("rentMonthly", s.rentMonthly.toString())
+        .putString("foodMonthly", s.foodMonthly.toString())
+        .putString("electricityWeekly", s.electricityWeekly.toString())
+        .putString("airtimeMonthly", s.airtimeMonthly.toString())
+        .putString("cashReserveWeekly", s.cashReserveWeekly.toString())
         .apply()
 }
