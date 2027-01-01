@@ -24,6 +24,21 @@ class InsightsTest {
         assertEquals(500.0, Insights.plan(list, 455_000.0, today).saved, 0.0)
     }
 
+    @Test fun greenSpoonEstimateDeductsWeeklyAndMonthlyExpensesAndExcludesPendingPesapal() {
+        val first = LocalDate.of(2026, 12, 21)
+        val second = LocalDate.of(2026, 12, 28)
+        val list = listOf(
+            on(first, JOB1, 12450.0),
+            on(second, JOB1, 9650.0),
+            on(second, JOB1_PENDING, 12350.0, Status.PENDING),
+        )
+        val estimate = Insights.job1Estimate(list, Settings())
+        assertEquals(22100.0, estimate.income, 0.0)
+        assertEquals(2, estimate.weeks)
+        assertEquals(12350.0, estimate.pending, 0.0)
+        assertEquals((22100.0 - estimate.essentials - estimate.reserve).coerceAtLeast(0.0), estimate.available, 0.0)
+    }
+
     @Test fun periodsIncludeHistory() {
         val list = listOf(on(today.minusMonths(2), JOB1, 100.0), on(today.minusYears(2), JOB1, 50.0))
         assertEquals(0.0, Insights.total(list, JOB1, Period.MONTH, today), 0.0)
