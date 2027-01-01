@@ -23,7 +23,24 @@ data class Plan(
 
 data class MonthRow(val month: YearMonth, val mpesa: Double, val equity: Double, val saved: Double)
 
+data class Job1Estimate(
+    val income: Double, val essentials: Double, val reserve: Double,
+    val available: Double, val pending: Double, val weeks: Int,
+)
+
 object Insights {
+    /** Calculates verified Green Spoon income after weekly and prorated monthly costs. */
+    fun job1Estimate(list: List<Deposit>, settings: Settings): Job1Estimate {
+        val confirmed = list.filter { it.source == JOB1 && it.status == Status.COUNTED }
+        val pending = list.filter { it.source == JOB1_PENDING && it.status != Status.IGNORED }.sumOf { it.amount }
+        val income = confirmed.sumOf { it.amount }
+        val weekStarts = confirmed.map { it.day().with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }.distinct()
+        val weeks = weekStarts.size
+        val monthlyPerWeek = (settings.rentMonthly + settings.foodMonthly + settings.airtimeMonthly) / 4.345
+        val essentials = weeks * (settings.bikeLoanWeekly + settings.electricityWeekly + monthlyPerWeek)
+        val reserve = weeks * settings.cashReserveWeekly
+        return Job1Estimate(income, essentials, reserve, (income - essentials - reserve).coerceAtLeast(0.0), pending, weeks)
+    }
     fun total(list: List<Deposit>, source: String, period: Period, today: LocalDate): Double =
         list.filter { it.status == Status.COUNTED && it.source == source }.filter {
             when (period) {
