@@ -39,6 +39,14 @@ class InsightsTest {
         assertEquals((22100.0 - estimate.essentials - estimate.reserve).coerceAtLeast(0.0), estimate.available, 0.0)
     }
 
+    @Test fun twoWeekWindowStartsOnLastMondayWeek() {
+        val list = listOf(
+            on(LocalDate.of(2026, 12, 20), JOB1, 1.0), on(LocalDate.of(2026, 12, 21), JOB1, 2.0),
+            on(today, JOB1, 3.0), on(today.plusDays(1), JOB1, 4.0),
+        )
+        assertEquals(listOf(2.0, 3.0), Insights.lastTwoWeeks(list, today).map { it.amount })
+    }
+
     @Test fun periodsIncludeHistory() {
         val list = listOf(on(today.minusMonths(2), JOB1, 100.0), on(today.minusYears(2), JOB1, 50.0))
         assertEquals(0.0, Insights.total(list, JOB1, Period.MONTH, today), 0.0)
