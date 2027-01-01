@@ -12,6 +12,7 @@ object SmsImporter {
     fun scan(context: Context): ScanResult {
         val settings = SettingsStore(context).load()
         val found = mutableListOf<Pair<ParsedCredit, Long>>()
+        val activities = mutableListOf<MoneyActivity>()
         val unread = mutableListOf<String>()
         context.contentResolver.query(
             Telephony.Sms.Inbox.CONTENT_URI,
@@ -22,15 +23,18 @@ object SmsImporter {
                 val sender = c.getString(0) ?: continue
                 if (!SmsParser.isSupportedSender(sender)) continue
                 val body = c.getString(1) ?: continue
+                val timestamp = c.getLong(2)
+                ActivityParser.parse(sender, body, timestamp)?.let(activities::add)
                 val parsed = SmsParser.parse(sender, body)
                 if (parsed == null) {
                     if (unread.size < 20 && money.containsMatchIn(body)) unread += "$sender: ${mask(body)}"
                 } else if (settings.filters.accepts(parsed.source, body)) {
-                    found += parsed to c.getLong(2)
+                    found += parsed to timestamp
                 }
             }
         }
-        return ScanResult(DepositStore(context).addAll(found, settings.askFirst), found.size, unread)
+        ActivityStore(context).addAll(activities)
+        return ScanResult(DepositStore(context).addAll(found, settings.askFirst), found.size + activities.size, unread)
     }
 
     fun mask(body: String) = body.replace(Regex("[0-9]"), "#")
