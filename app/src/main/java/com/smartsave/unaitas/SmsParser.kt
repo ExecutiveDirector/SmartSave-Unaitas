@@ -2,6 +2,7 @@ package com.smartsave.unaitas
 
 const val JOB1 = "JOB1_GREEN_SPOON"
 const val JOB1_LEGACY = "JOB1_MPESA"
+const val JOB1_UNMATCHED_PESAPAL = "JOB1_PESAPAL_PENDING"
 const val JOB2 = "JOB2_EQUITY"
 
 data class ParsedCredit(
@@ -48,7 +49,7 @@ object SmsParser {
             val amount = pesapal.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
             val ref = Regex("^\\s*([A-Z0-9]{8,14})\\s+Confirmed", RegexOption.IGNORE_CASE)
                 .find(body)?.groupValues?.get(1).orEmpty()
-            return if (amount > 0) ParsedCredit(JOB1, amount, ref, true) else null
+            return if (amount > 0) ParsedCredit(JOB1_UNMATCHED_PESAPAL, amount, ref, true) else null
         }
 
         // Equity remains a separate stream; ordinary M-Pesa deposits are not Job 1.
