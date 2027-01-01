@@ -24,10 +24,11 @@ object SmsImporter {
                 if (!SmsParser.isSupportedSender(sender)) continue
                 val body = c.getString(1) ?: continue
                 val timestamp = c.getLong(2)
-                ActivityParser.parse(sender, body, timestamp)?.let(activities::add)
+                val activity = ActivityParser.parse(sender, body, timestamp)
+                activity?.let(activities::add)
                 val parsed = SmsParser.parse(sender, body)
                 if (parsed == null) {
-                    if (unread.size < 20 && money.containsMatchIn(body)) unread += "$sender: ${mask(body)}"
+                    if (activity == null && unread.size < 20 && money.containsMatchIn(body)) unread += "$sender: ${mask(body)}"
                 } else if (settings.filters.accepts(parsed.source, body)) {
                     found += parsed to timestamp
                 }
