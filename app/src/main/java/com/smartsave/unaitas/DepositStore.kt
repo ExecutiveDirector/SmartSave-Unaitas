@@ -48,6 +48,14 @@ class DepositStore(context: Context) {
     }
 
     fun confirm(deposit: Deposit) = save(deposit.copy(confirmed = true))
+
+    // Lets the user classify older M-Pesa records after checking which ones came from Green Spoon.
+    fun classifyAsGreenSpoon(deposit: Deposit) {
+        val newId = if (deposit.reference.isNotBlank()) "ref-${deposit.reference}" else "JOB1_GREEN_SPOON-${deposit.date}-${deposit.amount}"
+        prefs.edit().remove(deposit.id).apply()
+        save(deposit.copy(id = newId, source = JOB1, confirmed = true))
+    }
+
     fun remove(deposit: Deposit) = prefs.edit().remove(deposit.id).apply()
 
     private fun read(id: String): Deposit? {
