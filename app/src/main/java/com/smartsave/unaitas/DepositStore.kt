@@ -28,9 +28,12 @@ class DepositStore(context: Context) {
         for ((credit, date) in found) {
             val old = staged[credit.key] ?: prefs.getString(credit.key, null)?.let { decode(credit.key, it) }
             when {
-                credit.source == JOB1 && old?.source == JOB1_PENDING ->
+                credit.source == JOB1 && old?.source == JOB1_PENDING -> {
+                    val ref = credit.key.substringAfter("GREEN-SPOON-", "")
+                    if (ref.isNotBlank()) all().firstOrNull { it.source == JOB1_LEGACY && it.id.endsWith(ref) }?.let { editor.remove(it.id) }
                     staged[credit.key] = old.copy(source = JOB1, amount = credit.amount, date = maxOf(old.date, date),
                         status = if (askFirst) Status.PENDING else Status.COUNTED)
+                }
                 credit.source == JOB1 && old == null -> {
                     val ref = credit.key.substringAfter("GREEN-SPOON-", "")
                     val legacy = if (ref.isNotBlank()) all().firstOrNull {
@@ -72,7 +75,11 @@ class DepositStore(context: Context) {
 
     /** Only user-verified older M-Pesa entries may be moved into the Green Spoon stream. */
     fun classifyAsGreenSpoon(d: Deposit) {
-        if (d.source == JOB1_LEGACY) save(d.copy(source = JOB1))
+        if (d.source != JOB1_LEGACY) return
+        val ref = d.id.substringAfterLast("-", "")
+        val newId = if (ref.matches(Regex("[A-Z0-9]{8,14}"))) "GREEN-SPOON-$ref" else d.id
+        prefs.edit().remove(d.id).apply()
+        save(d.copy(id = newId, source = JOB1))
     }
 
     /** Forgets SMS records before a rescan. Manual entries and ignored items are kept. */
