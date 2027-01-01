@@ -57,7 +57,7 @@ object ActivityParser {
         if (value <= 0) return null
         val transactionRef = ref.find(body)?.groupValues?.get(1)
         val key = transactionRef ?: body.trim().hashCode().toString()
-        recipient = recipient.substringBefore(" on ", recipient).substringBefore(" at ", recipient).substringBefore(" New M-PESA", recipient).trim()
+        recipient = recipient.substringBefore(" on ").substringBefore(" at ").substringBefore(" New M-PESA").trim()
         return MoneyActivity("$from-$key", value, timestamp, kind, recipient.take(90), from)
     }
 }
