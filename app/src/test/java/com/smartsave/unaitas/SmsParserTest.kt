@@ -39,6 +39,10 @@ class SmsParserTest {
     @Test fun paymentFollowedByUnaitasAdvertIsNotSaving() =
         assertNull(SmsParser.parse("MPESA", "QWE1234567 Confirmed. Ksh50.00 sent to JANE DOE. Try UNAITAS today"))
 
+    @Test fun moneyFromUnaitasIsNotSaving() = assertEquals(
+        JOB2 to 9000.0, pair("EquityBank", "KES 9,000.00 credited to your account from UNAITAS SACCO")
+    )
+
     @Test fun failedTransactionIgnored() =
         assertNull(SmsParser.parse("MPESA", "Failed. Ksh500.00 sent to UNAITAS SACCO"))
 

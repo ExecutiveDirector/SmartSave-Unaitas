@@ -31,7 +31,7 @@ object SmsParser {
     private val amountRegex = rx(AMOUNT)
     private val creditWords = rx("\\b(received|credited|deposited)\\b")
     private val debitWords = rx("\\b(debited|withdrawn|sent to|paid to|reversed)\\b")
-    private val toUnaitas = rx("\\bto\\s+[^.]{0,40}?UNAITAS")
+    private val toUnaitas = rx("\\bto\\s+(?:(?!\\bfrom\\b)[^.]){0,40}?UNAITAS")
     private val failed = rx("\\b(failed|declined|unsuccessful|insufficient|reversed|reversal)\\b")
     private val mpesaRef = Regex("^\\s*([A-Z0-9]{10})\\b")
 

@@ -83,6 +83,7 @@ fun SmartSaveApp(state: UiState, actions: Actions, today: LocalDate = LocalDate.
                 }
             },
         ) { padding ->
+            Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
                 contentPadding = PaddingValues(bottom = 20.dp),
@@ -95,6 +96,9 @@ fun SmartSaveApp(state: UiState, actions: Actions, today: LocalDate = LocalDate.
                     Tab.GOALS -> goals(state, actions, today) { showAdd = true }
                     Tab.PROFILE -> profile(state, actions)
                 }
+            }
+            // Keeps the white status bar icons readable while scrolling.
+            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(DarkGreen))
             }
         }
         if (showAdd) AddDialog({ showAdd = false }) { actions.addSaving(it); showAdd = false }
