@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
             },
             addSaving = { store.addManualSaving(it, System.currentTimeMillis()); reload() },
             setStatus = { d, s -> store.setStatus(d, s); reload() },
+            classifyGreenSpoon = { d -> store.classifyAsGreenSpoon(d); reload() },
             saveSettings = ::saveSettings,
         )
         setContent { SmartSaveApp(state, actions) }
