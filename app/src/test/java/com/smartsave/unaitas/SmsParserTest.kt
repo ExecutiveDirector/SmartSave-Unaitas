@@ -8,10 +8,25 @@ import org.junit.Test
 
 // Made-up messages. Replace with redacted real ones.
 class SmsParserTest {
-    @Test fun mpesaReceived() = assertEquals(
-        JOB1 to 12500.0,
-        pair("MPESA", "ABC123 Confirmed.You have received Ksh12,500.00 from JOHN DOE. New M-PESA balance is Ksh13,000.00")
+    @Test fun ordinaryMpesaCreditIsNotGreenSpoon() = assertNull(
+        SmsParser.parse("MPESA", "ABC123 Confirmed.You have received Ksh12,500.00 from JOHN DOE.")
     )
+
+    @Test fun greenSpoonOpenfloatIsJob1() = assertEquals(
+        ParsedCredit(JOB1, 9650.0, "GREEN-SPOON-ULS1F84F1F"),
+        SmsParser.parse("OPENFLOAT", "Green Spoon Ltd has transferred KES 9,650.00 to 254768608605 via Openfloat. Mpesa Ref: ULS1F84F1F")
+    )
+
+    @Test fun pesapalReceiptWaitsForGreenSpoonOpenfloatMatch() = assertEquals(
+        ParsedCredit(JOB1_PENDING, 9650.0, "GREEN-SPOON-ULS1F84F1F"),
+        SmsParser.parse("MPESA", "ULS1F84F1F Confirmed.You have received Ksh9,650.00 from PesaPal Ltd 220112 on 28/12/26.")
+    )
+
+    @Test fun openfloatAndMpesaShareTheSameReferenceKey() {
+        val openfloat = SmsParser.parse("OPENFLOAT", "Green Spoon Ltd has transferred KES 9,650.00 to 254768608605 via Openfloat. Mpesa Ref: ULS1F84F1F")
+        val mpesa = SmsParser.parse("MPESA", "ULS1F84F1F Confirmed.You have received Ksh9,650.00 from PesaPal Ltd 220112.")
+        assertEquals(openfloat?.key, mpesa?.key)
+    }
 
     @Test fun equityCreditMentioningMpesaIsJob2() = assertEquals(
         JOB2 to 8000.0,
@@ -54,9 +69,12 @@ class SmsParserTest {
     }
 
     @Test fun employerFilter() {
-        assertTrue(Filters(mpesa = "acme, beta").accepts(JOB1, "received from ACME LTD"))
-        assertFalse(Filters(mpesa = "acme").accepts(JOB1, "received from JOHN"))
-        assertTrue(Filters(mpesa = "acme").accepts(SAVING, "sent to UNAITAS"))
+        assertTrue(Filters().accepts(JOB1, "Green Spoon Ltd has transferred KES 100 via Openfloat"))
+        assertFalse(Filters().accepts(JOB1, "You have received KES 100 from JOHN"))
+        assertTrue(Filters().accepts(JOB1_PENDING, "You have received KES 100 from PesaPal Ltd"))
+        assertTrue(Filters(equity = "acme").accepts(JOB2, "credited from ACME LTD"))
+        assertFalse(Filters(equity = "acme").accepts(JOB2, "credited from JOHN"))
+        assertTrue(Filters(equity = "acme").accepts(SAVING, "sent to UNAITAS"))
     }
 
     private fun pair(sender: String, body: String) = SmsParser.parse(sender, body)?.let { it.source to it.amount }
