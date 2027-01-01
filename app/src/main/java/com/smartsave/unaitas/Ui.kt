@@ -64,7 +64,7 @@ fun ksh(amount: Double): String = "KSh " + NumberFormat.getNumberInstance(Locale
     .apply { maximumFractionDigits = if (amount % 1.0 == 0.0) 0 else 2 }.format(amount)
 
 private enum class Tab(val label: String, val icon: String) {
-    HOME("Home", "⌂"), REPORTS("Reports", "≡"), GOALS("Goals", "◎"), PROFILE("Profile", "⚙")
+    HOME("Home", "⌂"), REPORTS("Analysis", "▤"), GOALS("Goals", "◎"), PROFILE("Profile", "⚙")
 }
 
 @Composable
@@ -142,7 +142,7 @@ private fun Title(text: String) = Text(text, fontSize = 16.sp, fontWeight = Font
 @Composable
 private fun Badge(source: String) {
     val (letter, color) = when (source) {
-        JOB1, JOB1_PENDING -> "G" to Green
+        JOB1, JOB1_PENDING, JOB1_BENEFIT -> "G" to Green
         JOB2 -> "E" to Red
         else -> "U" to Color(0xFFB88700)
     }
@@ -155,6 +155,7 @@ private fun name(source: String) = when (source) {
     JOB1_LEGACY -> "Older M-Pesa credit · unverified"
     JOB1 -> "Green Spoon · Pesapal / Openfloat"
     JOB1_PENDING -> "PesaPal receipt · awaiting Green Spoon match"
+    JOB1_BENEFIT -> "Green Spoon · Openfloat bill credit"
     JOB2 -> "Equity Deposit"
     else -> "Saved to Unaitas"
 }
@@ -307,19 +308,50 @@ private fun RowScope.Quick(icon: String, label: String, onClick: () -> Unit) {
 
 private fun LazyListScope.reports(state: UiState, actions: Actions, today: LocalDate) {
     item {
+        val counted = state.deposits.filter { it.status == Status.COUNTED }
+        val green = counted.filter { it.source == JOB1 }.sumOf { it.amount }
+        val equity = counted.filter { it.source == JOB2 }.sumOf { it.amount }
+        val benefits = counted.filter { it.source == JOB1_BENEFIT }.sumOf { it.amount }
+        val plannedMonthly = state.settings.bikeLoanWeekly * 4.345 +
+            state.settings.electricityWeekly * 4.345 + state.settings.rentMonthly +
+            state.settings.foodMonthly + state.settings.airtimeMonthly
         Panel(side) {
-            Title("Last 12 months")
+            Title("Money analysis")
+            Text("Recorded money flows and your editable budget. Estimates are clearly separated from actual transactions.", color = Muted, fontSize = 12.sp)
+            EstimateLine("Green Spoon cash income", green, true)
+            EstimateLine("Equity cash income", equity, true)
+            EstimateLine("Total recorded cash income", green + equity, true)
+            HorizontalDivider(color = Border)
+            Title("Employer-paid benefits")
+            EstimateLine("Openfloat airtime / bill credits", benefits)
+            Text("Paid directly by Green Spoon. These benefits are not cash received and are excluded from savings available.", color = Muted, fontSize = 12.sp)
+            HorizontalDivider(color = Border)
+            Title("Planned monthly expenses")
+            EstimateLine("Bike loan", state.settings.bikeLoanWeekly * 4.345)
+            EstimateLine("Rent", state.settings.rentMonthly)
+            EstimateLine("Food", state.settings.foodMonthly)
+            EstimateLine("Electricity", state.settings.electricityWeekly * 4.345)
+            EstimateLine("Personal airtime budget", state.settings.airtimeMonthly)
+            EstimateLine("Total planned budget", plannedMonthly, true)
+            HorizontalDivider(color = Border)
+            Title("Money sent to others & actual spending")
+            Text("Not yet calculated from imported SMS. The app must identify outgoing M-Pesa messages and recipients before reporting actual spending or transfers. Your budget is a plan, not proof of money spent.", color = Muted, fontSize = 12.sp)
+        }
+    }
+    item {
+        Panel(side) {
+            Title("Monthly income and savings")
             val months = Insights.months(state.deposits, today)
             val max = months.maxOf { it.mpesa + it.equity }.coerceAtLeast(1.0)
             months.forEach { m ->
                 val income = m.mpesa + m.equity
                 Text(m.month.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.UK)), fontWeight = FontWeight.SemiBold)
-                Text("Income ${ksh(income)}  •  Saved ${ksh(m.saved)}", color = Muted, fontSize = 13.sp)
+                Text("Cash in ${ksh(income)}  •  SACCO savings ${ksh(m.saved)}", color = Muted, fontSize = 13.sp)
                 LinearProgressIndicator(progress = { (income / max).toFloat() }, modifier = Modifier.fillMaxWidth())
             }
         }
     }
-    item { Column(side) { Title("All transactions (${state.deposits.size})") } }
+    item { Column(side) { Title("All recorded transactions (${state.deposits.size})") } }
     items(state.deposits, key = { it.id }) { Panel(side) { DepositRow(it, actions) } }
 }
 
