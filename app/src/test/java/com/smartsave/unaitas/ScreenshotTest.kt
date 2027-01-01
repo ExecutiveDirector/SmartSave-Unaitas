@@ -1,7 +1,7 @@
 package com.smartsave.unaitas
 
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -32,8 +32,8 @@ class ScreenshotTest {
         )
         compose.setContent { SmartSaveApp(state, Actions(), today) }
         compose.onRoot().captureRoboImage("build/screenshots/home.png")
-        listOf("Analysis", "Goals", "Profile").forEach {
-            compose.onNodeWithText(it).performClick()
+        listOf("ACTIVITY", "REPORTS", "GOALS", "PROFILE").forEach {
+            compose.onNodeWithTag("tab_$it").performClick()
             compose.onRoot().captureRoboImage("build/screenshots/${it.lowercase()}.png")
         }
     }
