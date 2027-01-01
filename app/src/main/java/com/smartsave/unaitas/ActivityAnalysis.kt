@@ -76,7 +76,7 @@ class ActivityStore(context: Context) {
         var added = 0
         found.forEach { a ->
             if (!prefs.contains(a.id)) {
-                edit.putString(a.id, "\${a.amount}|\${a.date}|\${a.kind.name}|\${a.recipient.replace("|", " ")}|\${a.source}")
+                edit.putString(a.id, "${a.amount}|${a.date}|${a.kind.name}|${a.recipient.replace("|", " ")}|${a.source}")
                 added++
             }
         }
