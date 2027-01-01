@@ -57,12 +57,12 @@ object SmsParser {
             body.contains("Openfloat", ignoreCase = true)
         ) {
             val amountMatch = Regex(
-                """KES\\s+([0-9][0-9,]*(?:\\.[0-9]{1,2})?)""",
+                """KES\s+([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
                 RegexOption.IGNORE_CASE
             ).find(body) ?: return null
             val amount = amountMatch.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
             val refMatch = Regex(
-                """\\bRef:\\s*([A-Z0-9][A-Z0-9._-]*)""",
+                """\bRef:\s*([A-Z0-9][A-Z0-9._-]*)""",
                 RegexOption.IGNORE_CASE
             ).find(body) ?: return null
             val ref = refMatch.groupValues[1].trimEnd('.', ',', ';')
