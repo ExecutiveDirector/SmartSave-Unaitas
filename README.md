@@ -3,9 +3,11 @@
 Android prototype that tracks two income streams (M-Pesa and Equity) against a KSh 455,000 target.
 
 ## How it works
-- Reads new SMS from the sender IDs `MPESA` and `EquityBank` / `Equity Bank`.
-- A detected deposit counts only after you tap **Count it**.
-- Stores source, amount and time. SMS text is not saved.
+- Imports past SMS from `MPESA` and `EquityBank`, and picks up new ones as they arrive.
+- Money received is income. Money sent to Unaitas counts toward the savings goal.
+- Deposits count automatically; turn on "Ask before counting" in Profile to approve each one.
+- Optional employer filters, savings calculator, 12-month report, reminders.
+- Stores source, amount, time and a one-way fingerprint. SMS text is not saved.
 
 ## Install
 Open the latest run under **Actions**, download the APK artifact, unzip it and install it on your phone.
