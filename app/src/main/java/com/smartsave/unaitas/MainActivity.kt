@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
                         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                     },
                     onConfirm = { store.confirm(it); reload() },
+                    onClassifyGreenSpoon = { store.classifyAsGreenSpoon(it); reload() },
                     onRemove = { store.remove(it); reload() },
                     onRefresh = ::reload
                 )
@@ -128,6 +129,7 @@ private fun Dashboard(
     onRequestSms: () -> Unit,
     onOpenSettings: () -> Unit,
     onConfirm: (Deposit) -> Unit,
+    onClassifyGreenSpoon: (Deposit) -> Unit,
     onRemove: (Deposit) -> Unit,
     onRefresh: () -> Unit
 ) {
@@ -266,6 +268,9 @@ private fun Dashboard(
                         if (d.reference.isNotBlank()) Text("Reference: ${d.reference}", style = MaterialTheme.typography.bodySmall)
                         Text(if (d.confirmed) "Confirmed and included in income totals" else "Pending M-Pesa confirmation", color = if (d.confirmed) Color(0xFF087F68) else Color(0xFF9A6500), style = MaterialTheme.typography.labelMedium)
                         Row {
+                            if (d.source == JOB1_LEGACY) {
+                                TextButton(onClick = { onClassifyGreenSpoon(d) }) { Text("Mark Green Spoon") }
+                            }
                             if (!d.confirmed && d.source != JOB1) TextButton(onClick = { onConfirm(d) }) { Text("Count it") }
                             TextButton(onClick = { onRemove(d) }) { Text("Remove") }
                         }
