@@ -2,7 +2,8 @@ package com.smartsave.unaitas
 
 import java.security.MessageDigest
 
-const val JOB1 = "JOB1_MPESA"
+const val JOB1 = "JOB1_GREEN_SPOON"
+const val JOB1_PENDING = "JOB1_PESAPAL_PENDING"
 const val JOB2 = "JOB2_EQUITY"
 const val SAVING = "SAVING_UNAITAS"
 
@@ -12,21 +13,27 @@ data class ParsedCredit(val source: String, val amount: Double, val key: String 
 /** Optional employer names. A blank filter accepts every credit from that provider. */
 data class Filters(val mpesa: String = "", val equity: String = "") {
     fun accepts(source: String, body: String): Boolean {
-        val words = when (source) { JOB1 -> mpesa; JOB2 -> equity; else -> "" }
-            .split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        return words.isEmpty() || words.any { body.contains(it, ignoreCase = true) }
+        return when (source) {
+            JOB1 -> body.contains("Green Spoon Ltd", true) && body.contains("via Openfloat", true)
+            JOB1_PENDING -> body.contains("PesaPal Ltd", true)
+            JOB2 -> equity.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                .let { words -> words.isEmpty() || words.any { body.contains(it, true) } }
+            else -> true
+        }
     }
 }
 
 object SmsParser {
     // Exact sender IDs only, so an ordinary phone number cannot add a deposit.
     private val mpesaSenders = setOf("MPESA")
+    private val openfloatSenders = setOf("OPENFLOAT", "PESAPAL", "PESAPAL LTD", "PESAPAL LTD.")
     private val equitySenders = setOf("EQUITYBANK", "EQUITY BANK", "EQUITY")
 
     private const val AMOUNT = "(?:KSHS?|KES)[ .]*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
     private fun rx(p: String) = Regex(p, RegexOption.IGNORE_CASE)
 
-    private val mpesaCredit = rx("you have received\\s+$AMOUNT")
+    private val pesapalMpesaCredit = rx("you have received\\s+$AMOUNT\\s+from\\s+PesaPal Ltd")
+    private val greenSpoonOpenfloat = rx("Green Spoon Ltd has transferred\\s+$AMOUNT.*?via Openfloat")
     private val mpesaToUnaitas = rx("$AMOUNT\\s+(?:sent|paid)\\s+to\\s+[^.]{0,40}?UNAITAS")
     private val amountRegex = rx(AMOUNT)
     private val creditWords = rx("\\b(received|credited|deposited)\\b")
@@ -35,16 +42,26 @@ object SmsParser {
     private val failed = rx("\\b(failed|declined|unsuccessful|insufficient|reversed|reversal)\\b")
     private val mpesaRef = Regex("^\\s*([A-Z0-9]{10})\\b")
 
-    fun isSupportedSender(sender: String) = sender.trim().uppercase().let { it in mpesaSenders || it in equitySenders }
+    fun isSupportedSender(sender: String) = sender.trim().uppercase().let {
+        it in mpesaSenders || it in openfloatSenders || it in equitySenders
+    }
 
     fun parse(sender: String, body: String): ParsedCredit? {
         val from = sender.trim().uppercase()
         if (failed.containsMatchIn(body)) return null
+        val openfloat = greenSpoonOpenfloat.find(body)
+        if (openfloat != null) {
+            val amount = openfloat.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
+            val ref = rx("Mpesa Ref\\s*:\\s*([A-Z0-9]{8,14})").find(body)?.groupValues?.get(1) ?: return null
+            return if (amount > 0) ParsedCredit(JOB1, amount, "GREEN-SPOON-$ref") else null
+        }
+
         val (source, match) = when (from) {
             in mpesaSenders -> {
                 val saved = mpesaToUnaitas.find(body)
-                if (saved != null) SAVING to saved else JOB1 to mpesaCredit.find(body)
+                if (saved != null) SAVING to saved else JOB1_PENDING to pesapalMpesaCredit.find(body)
             }
+            in openfloatSenders -> return null
             in equitySenders -> when {
                 toUnaitas.containsMatchIn(body) -> SAVING to amountRegex.find(body)
                 !creditWords.containsMatchIn(body) || debitWords.containsMatchIn(body) -> return null
@@ -54,8 +71,13 @@ object SmsParser {
         }
         val amount = match?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: return null
         if (amount <= 0) return null
-        val ref = if (from in mpesaSenders) mpesaRef.find(body)?.groupValues?.get(1) else null
-        return ParsedCredit(source, amount, "$source-${ref ?: hash(body)}")
+        val ref = if (source == JOB1_PENDING) mpesaRef.find(body)?.groupValues?.get(1) else null
+        if (source == JOB1_PENDING && ref == null) return null
+        val key = if (source == JOB1_PENDING) "GREEN-SPOON-$ref" else {
+            val txRef = if (from in mpesaSenders) mpesaRef.find(body)?.groupValues?.get(1) else null
+            "$source-${txRef ?: hash(body)}"
+        }
+        return ParsedCredit(source, amount, key)
     }
 
     // A one-way fingerprint: the message text itself is never stored.
