@@ -10,14 +10,14 @@ object SmsParser {
     private val mpesaSenders = setOf("MPESA", "PESAPAL", "PESAPAL LTD")
     private val equitySenders = setOf("EQUITYBANK", "EQUITY BANK")
 
-    private const val AMOUNT = "(?:KSHS?|KES)[ .]*([0-9][0-9,]*(?:\\\\.[0-9]{1,2})?)"
-    private val mpesaCredit = Regex("you have received\\\\s+$AMOUNT", RegexOption.IGNORE_CASE)
+    private const val AMOUNT = "(?:KSHS?|KES)[ .]*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
+    private val mpesaCredit = Regex("you have received\\s+$AMOUNT", RegexOption.IGNORE_CASE)
     private val amountRegex = Regex(AMOUNT, RegexOption.IGNORE_CASE)
-    private val creditWords = Regex("\\\\b(received|credited|deposited)\\\\b", RegexOption.IGNORE_CASE)
-    private val debitWords = Regex("\\\\b(debited|withdrawn|sent to|paid to|reversed)\\\\b", RegexOption.IGNORE_CASE)
+    private val creditWords = Regex("\\b(received|credited|deposited)\\b", RegexOption.IGNORE_CASE)
+    private val debitWords = Regex("\\b(debited|withdrawn|sent to|paid to|reversed)\\b", RegexOption.IGNORE_CASE)
 
     fun parse(sender: String, body: String): ParsedCredit? {
-        val from = sender.trim().uppercase().replace(Regex("\\\\s+"), " ")
+        val from = sender.trim().uppercase().replace(Regex("\\s+"), " ")
         val (source, match) = when (from) {
             in mpesaSenders -> {
                 // Only accept explicit incoming-credit wording; ignore Pesapal payment
