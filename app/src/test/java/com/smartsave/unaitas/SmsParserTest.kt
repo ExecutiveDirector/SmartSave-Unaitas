@@ -6,19 +6,22 @@ import org.junit.Test
 
 // Synthetic examples only; validate against redacted real alerts before relying on them.
 class SmsParserTest {
-    @Test fun mpesaReceived() = assertEquals(
-        ParsedCredit(JOB1, 12500.0),
-        SmsParser.parse("MPESA", "ABC123 Confirmed.You have received Ksh12,500.00 from JOHN DOE. New M-PESA balance is Ksh13,000.00")
+    @Test fun ordinaryMpesaDepositIsNotGreenSpoon() = assertNull(
+        SmsParser.parse("MPESA", "ABC123 Confirmed.You have received Ksh12,500.00 from JOHN DOE.")
     )
 
-    @Test fun pesapalSenderMappedToJob1() = assertEquals(
-        ParsedCredit(JOB1, 12500.0),
+    @Test fun greenSpoonOpenfloatNoticeIsJob1() = assertEquals(
+        ParsedCredit(JOB1, 9650.0, "ULS1F84F1F", false),
+        SmsParser.parse("OPENFLOAT", "Green Spoon Ltd has transferred KES 9,650.00 to 254700000000 via Openfloat. Mpesa Ref: ULS1F84F1F.")
+    )
+
+    @Test fun matchingPesapalMpesaReceiptIsHeldForOpenfloatMatch() = assertEquals(
+        ParsedCredit(JOB1_UNMATCHED_PESAPAL, 9650.0, "ULS1F84F1F", true),
+        SmsParser.parse("MPESA", "ULS1F84F1F Confirmed.You have received Ksh9,650.00 from PesaPal Ltd 220112 on 28/12/26.")
+    )
+
+    @Test fun genericPesapalNoticeIsNotJob1() = assertNull(
         SmsParser.parse("PESAPAL", "Payment received. KES 12,500.00 credited to your account.")
-    )
-
-    @Test fun pesapalLtdSenderMappedToJob1() = assertEquals(
-        ParsedCredit(JOB1, 7500.0),
-        SmsParser.parse("PESAPAL LTD", "You have received Ksh 7,500.00.")
     )
 
     @Test fun pesapalDebitIgnored() =
