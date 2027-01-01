@@ -9,10 +9,8 @@ const val JOB2 = "JOB2_EQUITY"
 const val SAVING = "SAVING_UNAITAS"
 const val JOB1_BENEFIT = "JOB1_OPENFLOAT_BENEFIT"
 
-/** [key] identifies the transaction, so the live receiver and the inbox scan never count it twice. */
 data class ParsedCredit(val source: String, val amount: Double, val key: String = "")
 
-/** Optional employer names. A blank filter accepts every credit from that provider. */
 data class Filters(val mpesa: String = "", val equity: String = "") {
     fun accepts(source: String, body: String): Boolean {
         return when (source) {
@@ -26,7 +24,6 @@ data class Filters(val mpesa: String = "", val equity: String = "") {
 }
 
 object SmsParser {
-    // Exact sender IDs only, so an ordinary phone number cannot add a deposit.
     private val mpesaSenders = setOf("MPESA")
     private val openfloatSenders = setOf("OPENFLOAT", "PESAPAL", "PESAPAL LTD", "PESAPAL LTD.")
     private val equitySenders = setOf("EQUITYBANK", "EQUITY BANK", "EQUITY")
@@ -36,7 +33,6 @@ object SmsParser {
 
     private val pesapalMpesaCredit = rx("you have received\\s+$AMOUNT\\s+from\\s+PesaPal Ltd")
     private val greenSpoonOpenfloat = rx("Green Spoon Ltd has transferred\\s+$AMOUNT.*?via Openfloat")
-    private val greenSpoonBill = rx("Green Spoon Ltd has made a bill payment of\\s+$AMOUNT.*?via Openfloat")
     private val mpesaToUnaitas = rx("$AMOUNT\\s+(?:sent|paid)\\s+to\\s+[^.]{0,40}?UNAITAS")
     private val amountRegex = rx(AMOUNT)
     private val creditWords = rx("\\b(received|credited|deposited)\\b")
@@ -52,14 +48,21 @@ object SmsParser {
     fun parse(sender: String, body: String): ParsedCredit? {
         val from = sender.trim().uppercase()
         if (failed.containsMatchIn(body)) return null
-        val bill = greenSpoonBill.find(body)
-        if (bill != null && body.contains("Safaricom Prepaid", true)) {
-            val amount = bill.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
-            val ref = rx("Ref\\s*:\\s*([A-Z0-9.]+)").find(body)?.groupValues?.get(1) ?: return null
+
+        // Employer-paid airtime/bills are benefits, never cash income or personal cash spending.
+        if (from in openfloatSenders &&
+            body.contains("Green Spoon Ltd", true) &&
+            body.contains("bill payment", true) &&
+            body.contains("Safaricom Prepaid", true) &&
+            body.contains("via Openfloat", true)
+        ) {
+            val amount = amountRegex.find(body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: return null
+            val ref = rx("Ref\\s*:\\s*([A-Z0-9._-]+)").find(body)?.groupValues?.get(1) ?: return null
             return if (amount > 0) ParsedCredit(JOB1_BENEFIT, amount, "OPENFLOAT-BILL-$ref") else null
         }
+
         val openfloat = greenSpoonOpenfloat.find(body)
-        if (openfloat != null) {
+        if (from in openfloatSenders && openfloat != null) {
             val amount = openfloat.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
             val ref = rx("Mpesa Ref\\s*:\\s*([A-Z0-9]{8,14})").find(body)?.groupValues?.get(1) ?: return null
             return if (amount > 0) ParsedCredit(JOB1, amount, "GREEN-SPOON-$ref") else null
@@ -89,7 +92,6 @@ object SmsParser {
         return ParsedCredit(source, amount, key)
     }
 
-    // A one-way fingerprint: the message text itself is never stored.
     private fun hash(body: String) = MessageDigest.getInstance("SHA-256")
         .digest(body.trim().toByteArray()).take(8).joinToString("") { "%02x".format(it) }
 }
