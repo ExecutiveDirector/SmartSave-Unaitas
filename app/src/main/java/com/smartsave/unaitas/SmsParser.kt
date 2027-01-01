@@ -7,6 +7,7 @@ const val JOB1 = "JOB1_GREEN_SPOON"
 const val JOB1_PENDING = "JOB1_PESAPAL_PENDING"
 const val JOB2 = "JOB2_EQUITY"
 const val SAVING = "SAVING_UNAITAS"
+const val JOB1_BENEFIT = "JOB1_OPENFLOAT_BENEFIT"
 
 /** [key] identifies the transaction, so the live receiver and the inbox scan never count it twice. */
 data class ParsedCredit(val source: String, val amount: Double, val key: String = "")
@@ -35,6 +36,7 @@ object SmsParser {
 
     private val pesapalMpesaCredit = rx("you have received\\s+$AMOUNT\\s+from\\s+PesaPal Ltd")
     private val greenSpoonOpenfloat = rx("Green Spoon Ltd has transferred\\s+$AMOUNT.*?via Openfloat")
+    private val greenSpoonBill = rx("Green Spoon Ltd has made a bill payment of\\s+$AMOUNT.*?via Openfloat")
     private val mpesaToUnaitas = rx("$AMOUNT\\s+(?:sent|paid)\\s+to\\s+[^.]{0,40}?UNAITAS")
     private val amountRegex = rx(AMOUNT)
     private val creditWords = rx("\\b(received|credited|deposited)\\b")
@@ -50,6 +52,12 @@ object SmsParser {
     fun parse(sender: String, body: String): ParsedCredit? {
         val from = sender.trim().uppercase()
         if (failed.containsMatchIn(body)) return null
+        val bill = greenSpoonBill.find(body)
+        if (bill != null && body.contains("Safaricom Prepaid", true)) {
+            val amount = bill.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
+            val ref = rx("Ref\\s*:\\s*([A-Z0-9.]+)").find(body)?.groupValues?.get(1) ?: return null
+            return if (amount > 0) ParsedCredit(JOB1_BENEFIT, amount, "OPENFLOAT-BILL-$ref") else null
+        }
         val openfloat = greenSpoonOpenfloat.find(body)
         if (openfloat != null) {
             val amount = openfloat.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
