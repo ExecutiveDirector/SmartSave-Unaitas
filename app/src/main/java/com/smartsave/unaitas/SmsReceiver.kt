@@ -9,11 +9,14 @@ class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
         val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
-        val store = DepositStore(context)
+        val settings = SettingsStore(context).load()
         // Join the parts of a long SMS before reading it.
-        parts.groupBy { it.originatingAddress.orEmpty() }.forEach { (sender, messages) ->
+        val found = parts.groupBy { it.originatingAddress.orEmpty() }.mapNotNull { (sender, messages) ->
             val body = messages.joinToString("") { it.messageBody.orEmpty() }
-            SmsParser.parse(sender, body)?.let { store.add(it, messages.first().timestampMillis) }
+            SmsParser.parse(sender, body)
+                ?.takeIf { settings.filters.accepts(it.source, body) }
+                ?.let { it to messages.first().timestampMillis }
         }
+        DepositStore(context).addAll(found, settings.askFirst)
     }
 }
