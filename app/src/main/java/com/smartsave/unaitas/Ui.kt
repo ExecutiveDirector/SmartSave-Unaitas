@@ -64,7 +64,7 @@ fun ksh(amount: Double): String = "KSh " + NumberFormat.getNumberInstance(Locale
     .apply { maximumFractionDigits = if (amount % 1.0 == 0.0) 0 else 2 }.format(amount)
 
 private enum class Tab(val label: String, val icon: String) {
-    HOME("Home", "⌂"), REPORTS("Activity", "≡"), GOALS("Goals", "◎"), PROFILE("Settings", "⚙")
+    HOME("Home", "⌂"), REPORTS("Reports", "≡"), GOALS("Goals", "◎"), PROFILE("Profile", "⚙")
 }
 
 @Composable
