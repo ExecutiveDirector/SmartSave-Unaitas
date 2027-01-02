@@ -12,6 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The signing secrets are stored in this GitHub environment.
+    environment: KEYSTORE_PASSWORD
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
