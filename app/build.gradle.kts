@@ -10,8 +10,18 @@ android {
         applicationId = "com.smartsave.unaitas"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
+        // Rises with every CI build, so a newer APK always installs over an older one.
+        versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
         versionName = "0.10.0"
+    }
+    // CI signs with one permanent key. The key lives in GitHub secrets, never in the repository.
+    System.getenv("KEYSTORE_FILE")?.let { path ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(path)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = "smartsave"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
     }
     buildFeatures { compose = true }
     testOptions { unitTests { isIncludeAndroidResources = true; all { it.systemProperty("roborazzi.test.record", "true") } } }

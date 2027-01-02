@@ -22,10 +22,12 @@ The Home screen estimates available savings from confirmed Green Spoon income af
 - Historical SMS scan, optional approval before counting, 12-month reports, savings calculator and reminders.
 - Stores source, amount, time and a one-way transaction fingerprint. SMS message text is not saved.
 
-## Install
-Open the latest GitHub Actions run, download the `SmartSave-Unaitas-debug-apk` artifact, extract it and install the APK.
+## Install and update
+Download the `SmartSave-Unaitas-updatable` artifact from the latest run on `main`, extract it and open the APK.
 
-This is a debug build for personal sideloading. A debug signing key may change between builds; if Android refuses an update, do not uninstall until you have exported or otherwise protected any data stored on the phone.
+Updates install over the old app when built with the permanent key (repository secrets `KEYSTORE_BASE64` and
+`KEYSTORE_PASSWORD`). Keep a private backup of that key. Never commit it: this repository is public.
+An artifact named `temporary-key` cannot update an installed app.
 
 ## Limits
 - Android SMS permissions are sensitive and Google Play restricts their use.
