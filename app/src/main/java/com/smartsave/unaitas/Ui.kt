@@ -73,7 +73,7 @@ private val Page = Color(0xFFF4F6F8)
 internal val Muted = Color(0xFF687782)
 internal val Border = Color(0xFFE2E8EC)
 internal val Mint = Color(0xFF8FD9A8)
-private val Blue = Color(0xFF3B74C4)
+internal val Blue = Color(0xFF3B74C4)
 
 fun ksh(amount: Double): String = "KSh " + NumberFormat.getNumberInstance(Locale("en", "KE"))
     .apply { maximumFractionDigits = if (amount % 1.0 == 0.0) 0 else 2 }.format(amount)
