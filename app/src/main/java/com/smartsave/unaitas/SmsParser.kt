@@ -11,12 +11,17 @@ const val JOB1_BENEFIT = "JOB1_OPENFLOAT_BENEFIT"
 
 data class ParsedCredit(val source: String, val amount: Double, val key: String = "")
 
-data class Filters(val mpesa: String = "", val equity: String = "") {
+data class Filters(val mpesa: String = "", val equity: String = "", val myNumber: String = "") {
+    private fun mentionsMe(body: String): Boolean {
+        val digits = myNumber.filter { it.isDigit() }.takeLast(9)
+        return digits.length == 9 && body.contains(digits)
+    }
+
     fun accepts(source: String, body: String): Boolean {
         return when (source) {
             JOB1 -> body.contains("Green Spoon Ltd", true) && body.contains("via Openfloat", true)
             JOB1_PENDING -> body.contains("PesaPal Ltd", true)
-            JOB2 -> equity.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            JOB2 -> !mentionsMe(body) && equity.split(",").map { it.trim() }.filter { it.isNotEmpty() }
                 .let { words -> words.isEmpty() || words.any { body.contains(it, true) } }
             else -> true
         }
@@ -38,11 +43,13 @@ object SmsParser {
     private val creditWords = rx("\\b(received|credited|deposited)\\b")
     private val debitWords = rx("\\b(debited|withdrawn|sent to|paid to|reversed)\\b")
     private val toUnaitas = rx("\\bto\\s+(?:(?!\\bfrom\\b)[^.]){0,40}?UNAITAS")
+    // Money leaving the account: "KES 500 to JANE", "payment to ...", pay bill.
+    private val equityOutgoing = rx("$AMOUNT\\s+(?:has been\\s+|was\\s+)?(?:sent\\s+|paid\\s+|transferred\\s+)?to\\s+(?!your\\b)|\\bpay ?bill\\b|\\b(?:payment|transfer)\\s+to\\s+(?!your\\b)|\\byou have (?:sent|paid)\\b")
     private val failed = rx("\\b(failed|declined|unsuccessful|insufficient|reversed|reversal)\\b")
     private val mpesaRef = Regex("^\\s*([A-Z0-9]{10})\\b")
 
     fun isSupportedSender(sender: String) = sender.trim().uppercase().let {
-        it in mpesaSenders || it in openfloatSenders || it in equitySenders
+        it == "ZIIDI" || it in mpesaSenders || it in openfloatSenders || it in equitySenders
     }
 
     fun parse(sender: String, body: String): ParsedCredit? {
@@ -88,6 +95,7 @@ object SmsParser {
             in openfloatSenders -> return null
             in equitySenders -> when {
                 toUnaitas.containsMatchIn(body) -> SAVING to amountRegex.find(body)
+                equityOutgoing.containsMatchIn(body) -> return null
                 !creditWords.containsMatchIn(body) || debitWords.containsMatchIn(body) -> return null
                 else -> JOB2 to amountRegex.find(body)
             }

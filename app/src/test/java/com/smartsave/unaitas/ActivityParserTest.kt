@@ -39,4 +39,10 @@ class ActivityParserTest {
         assertEquals(FlowKind.BILL, tidy(made).kind)
         assertEquals("JANE DOE", tidy(made.copy(recipient = "JANE  DOE 0700000000")).recipient)
     }
+
+    @Test fun ziidiWorksBothWays() {
+        assertEquals(FlowKind.ZIIDI_DEPOSIT, ActivityParser.parse("MPESA", "ABCDE12345 Confirmed. Ksh500.00 sent to ZIIDI on 1/1/27.")?.kind)
+        assertEquals(FlowKind.ZIIDI_WITHDRAWAL, ActivityParser.parse("MPESA", "ABCDE12346 Confirmed. You have received Ksh200.00 from ZIIDI.")?.kind)
+        assertEquals(null, ActivityParser.parse("MPESA", "Invest in Ziidi from Ksh100 today"))
+    }
 }

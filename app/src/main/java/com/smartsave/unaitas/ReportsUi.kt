@@ -96,7 +96,7 @@ private fun inPeriod(day: LocalDate, today: LocalDate, period: Int) = when (peri
 private fun MoneyActivity.localDay(): LocalDate = Instant.ofEpochMilli(date).atZone(NAIROBI).toLocalDate()
 
 // Money moved to Unaitas is saving, not spending.
-private fun outgoing(state: UiState) = state.activities.filter { !it.recipient.contains("unaitas", true) }
+private fun outgoing(state: UiState) = state.activities.filter { !it.recipient.contains("unaitas", true) && !it.kind.isZiidi }
 
 @Composable
 private fun Summary(state: UiState, today: LocalDate, period: Int) {
@@ -114,6 +114,16 @@ private fun Summary(state: UiState, today: LocalDate, period: Int) {
         EstimateLine("Green Spoon", sum(JOB1))
         EstimateLine("Equity", sum(JOB2))
         EstimateLine("Employer-paid benefits (not cash)", sum(JOB1_BENEFIT))
+    }
+    val ziidi = state.activities.filter { it.kind.isZiidi && inPeriod(it.localDay(), today, period) }
+    val put = ziidi.filter { it.kind == FlowKind.ZIIDI_DEPOSIT }.sumOf { it.amount }
+    val took = ziidi.filter { it.kind == FlowKind.ZIIDI_WITHDRAWAL }.sumOf { it.amount }
+    Panel(side) {
+        Title("Ziidi")
+        EstimateLine("Deposited", put)
+        EstimateLine("Withdrawn", took)
+        EstimateLine(if (put >= took) "Net added" else "Net taken out", kotlin.math.abs(put - took), true)
+        Text("From SMS for this period. This is not your Ziidi balance.", color = Muted, fontSize = 11.sp)
     }
     Panel(side) {
         Title("Spending by type")

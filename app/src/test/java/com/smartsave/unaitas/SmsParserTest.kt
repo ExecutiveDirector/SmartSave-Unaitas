@@ -84,4 +84,15 @@ class SmsParserTest {
     }
 
     private fun pair(sender: String, body: String) = SmsParser.parse(sender, body)?.let { it.source to it.amount }
+
+    @Test fun equityPaymentToSomeoneIsNotIncome() {
+        assertEquals(null, SmsParser.parse("EquityBank", "KES 500.00 to JANE DOE was successful. She received it."))
+        assertEquals(JOB2, SmsParser.parse("EquityBank", "KES 500.00 has been credited to your account.")?.source)
+    }
+
+    @Test fun equityToMyOwnNumberIsNotIncome() {
+        val filters = Filters(myNumber = "0700000000")
+        assertEquals(false, filters.accepts(JOB2, "KES 500 received by 254700000000"))
+        assertEquals(true, filters.accepts(JOB2, "KES 500 credited to your account"))
+    }
 }

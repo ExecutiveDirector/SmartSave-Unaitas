@@ -2,7 +2,9 @@ package com.smartsave.unaitas
 
 import android.content.Context
 
-enum class FlowKind { TRANSFER, PURCHASE, BILL, AIRTIME, WITHDRAWAL, BANK_DEBIT }
+enum class FlowKind { TRANSFER, PURCHASE, BILL, AIRTIME, WITHDRAWAL, BANK_DEBIT, ZIIDI_DEPOSIT, ZIIDI_WITHDRAWAL }
+
+val FlowKind.isZiidi get() = this == FlowKind.ZIIDI_DEPOSIT || this == FlowKind.ZIIDI_WITHDRAWAL
 
 data class MoneyActivity(
     val id: String, val amount: Double, val date: Long, val kind: FlowKind,
@@ -22,6 +24,7 @@ object ActivityParser {
     fun parse(sender: String, body: String, timestamp: Long = 0L): MoneyActivity? {
         if (failed.containsMatchIn(body)) return null
         val from = sender.trim().uppercase()
+        if (body.contains("ziidi", true) && (from == "MPESA" || from == "ZIIDI")) return ziidi(body, timestamp)
         if (from !in setOf("MPESA", "EQUITYBANK", "EQUITY BANK", "EQUITY")) return null
         val match: MatchResult
         val kind: FlowKind
@@ -60,6 +63,22 @@ object ActivityParser {
         recipient = recipient.substringBefore(" on ").substringBefore(" at ").substringBefore(" New M-PESA").trim()
         return MoneyActivity("$from-$key", value, timestamp, kind, recipient.take(90), from)
     }
+
+    private val anyAmount = Regex(AMOUNT, RegexOption.IGNORE_CASE)
+    private val fromZiidi = Regex("withdr[a-z]*|redeem|redemption|from\\s+(?:your\\s+)?ziidi", RegexOption.IGNORE_CASE)
+    private val toZiidi = Regex("(?:to|into|in)\\s+(?:your\\s+)?ziidi|invested|deposited", RegexOption.IGNORE_CASE)
+
+    // A transaction reference is required, so adverts that mention Ziidi are not counted.
+    private fun ziidi(body: String, timestamp: Long): MoneyActivity? {
+        val code = ref.find(body)?.groupValues?.get(1) ?: return null
+        val value = anyAmount.find(body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: return null
+        val kind = when {
+            fromZiidi.containsMatchIn(body) -> FlowKind.ZIIDI_WITHDRAWAL
+            toZiidi.containsMatchIn(body) -> FlowKind.ZIIDI_DEPOSIT
+            else -> return null
+        }
+        return if (value > 0) MoneyActivity("MPESA-$code", value, timestamp, kind, "Ziidi") else null
+    }
 }
 
 private val phone = Regex("\\s+(?:\\+?254|0)[0-9*]{8,}\\b")
@@ -70,6 +89,7 @@ fun tidy(a: MoneyActivity): MoneyActivity {
     val paybill = a.recipient.contains(" for account", ignoreCase = true)
     val name = a.recipient.split(Regex("(?i)\\s+for account"))[0].replace(phone, "").replace(spaces, " ").trim()
     val kind = if (paybill && (a.kind == FlowKind.TRANSFER || a.kind == FlowKind.PURCHASE)) FlowKind.BILL else a.kind
+    if (name.startsWith("ziidi", ignoreCase = true) && !kind.isZiidi) return a.copy(recipient = "Ziidi", kind = FlowKind.ZIIDI_DEPOSIT)
     return a.copy(recipient = name, kind = kind)
 }
 

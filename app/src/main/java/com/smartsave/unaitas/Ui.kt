@@ -489,6 +489,8 @@ private fun LazyListScope.profile(state: UiState, actions: Actions) {
             Title("Income separation")
             Text("Job 1 is restricted to Green Spoon Ltd transfers via Openfloat. Matching PesaPal M-Pesa receipts are joined by their M-Pesa reference; unrelated M-Pesa deposits are excluded.", color = Muted, fontSize = 13.sp)
             OutlinedTextField(s.equityFilter, { s = s.copy(equityFilter = it) }, Modifier.fillMaxWidth(), label = { Text("Equity employer filter") }, singleLine = true)
+            OutlinedTextField(s.myNumber, { s = s.copy(myNumber = it) }, Modifier.fillMaxWidth(), label = { Text("My phone number") }, singleLine = true)
+            Text("Equity messages showing this number are treated as your own transfers, not income.", color = Muted, fontSize = 13.sp)
             Title("Expense budget")
             Text("Edit these amounts to keep your savings recommendation realistic. Monthly costs are prorated across weeks with confirmed income.", color = Muted, fontSize = 13.sp)
             NumberField(s.bikeLoanWeekly.toLong().toString(), "Bike loan per week (KSh)") { s = s.copy(bikeLoanWeekly = it.toDoubleOrNull() ?: 0.0) }

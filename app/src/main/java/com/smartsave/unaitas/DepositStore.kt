@@ -98,6 +98,7 @@ data class Settings(
     val askFirst: Boolean = false,
     val mpesaFilter: String = "",
     val equityFilter: String = "",
+    val myNumber: String = "",
     val name: String = "",
     val reminders: Boolean = false,
     val bikeLoanWeekly: Double = 4550.0,
@@ -107,7 +108,7 @@ data class Settings(
     val airtimeMonthly: Double = 2100.0,
     val cashReserveWeekly: Double = 650.0,
 ) {
-    val filters get() = Filters(mpesaFilter, equityFilter)
+    val filters get() = Filters(mpesaFilter, equityFilter, myNumber)
 }
 
 class SettingsStore(context: Context) {
@@ -119,6 +120,7 @@ class SettingsStore(context: Context) {
         mpesaFilter = p.getString("mpesaFilter", "").orEmpty(),
         equityFilter = p.getString("equityFilter", "").orEmpty(),
         name = p.getString("name", "").orEmpty(),
+        myNumber = p.getString("myNumber", "").orEmpty(),
         reminders = p.getBoolean("reminders", false),
         bikeLoanWeekly = p.getString("bikeLoanWeekly", "4550")?.toDoubleOrNull() ?: 4550.0,
         rentMonthly = p.getString("rentMonthly", "6000")?.toDoubleOrNull() ?: 6000.0,
@@ -134,6 +136,7 @@ class SettingsStore(context: Context) {
         .putString("mpesaFilter", s.mpesaFilter)
         .putString("equityFilter", s.equityFilter)
         .putString("name", s.name)
+        .putString("myNumber", s.myNumber)
         .putBoolean("reminders", s.reminders)
         .putString("bikeLoanWeekly", s.bikeLoanWeekly.toString())
         .putString("rentMonthly", s.rentMonthly.toString())

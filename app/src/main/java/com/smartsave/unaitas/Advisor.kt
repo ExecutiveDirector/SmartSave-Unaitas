@@ -26,7 +26,7 @@ object Advisor {
     private fun MoneyActivity.day(): LocalDate = Instant.ofEpochMilli(date).atZone(NAIROBI).toLocalDate()
 
     // Money moved into Unaitas is saving, not spending.
-    private fun spending(list: List<MoneyActivity>) = list.filter { !it.recipient.contains("unaitas", true) }
+    private fun spending(list: List<MoneyActivity>) = list.filter { !it.recipient.contains("unaitas", true) && !it.kind.isZiidi }
 
     private fun counted(list: List<Deposit>) = list.filter { it.status == Status.COUNTED }
     private fun isIncome(d: Deposit) = d.source == JOB1 || d.source == JOB2
