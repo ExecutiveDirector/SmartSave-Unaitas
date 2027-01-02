@@ -1,5 +1,13 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.smartsave.unaitas
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,48 +86,76 @@ fun SmartSaveApp(state: UiState, actions: Actions, today: LocalDate = LocalDate.
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     MaterialTheme(colorScheme = lightColorScheme(primary = Green, onPrimary = Color.White, secondary = DarkGreen, secondaryContainer = PaleGreen, background = Page, surface = Color.White, surfaceVariant = Color(0xFFEDF1F4), outline = Border)) {
-        Scaffold(
-            containerColor = Page,
-            bottomBar = {
-                NavigationBar(containerColor = DarkGreen) {
-                    Tab.entries.filter { it != Tab.PROFILE }.forEach {
-                        NavigationBarItem(
-                            selected = tab == it, onClick = { tab = it },
-                            icon = { Text(it.icon, fontSize = 21.sp) },
-                            label = { Text(it.label, fontSize = 10.sp, maxLines = 1) },
-                            modifier = Modifier.testTag("tab_${it.name}"),
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = DarkGreen, selectedTextColor = Color.White, indicatorColor = Mint,
-                                unselectedIconColor = Color.White.copy(alpha = .75f), unselectedTextColor = Color.White.copy(alpha = .75f),
-                            ),
-                        )
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 600.dp
+            val tabs = Tab.entries.filter { it != Tab.PROFILE }
+            Scaffold(
+                containerColor = Page,
+                bottomBar = {
+                    if (!wide) NavigationBar(containerColor = DarkGreen) {
+                        tabs.forEach {
+                            NavigationBarItem(
+                                selected = tab == it, onClick = { tab = it },
+                                icon = { Text(it.icon, fontSize = 21.sp) },
+                                label = { Text(it.label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.testTag("tab_${it.name}"),
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = DarkGreen, selectedTextColor = Color.White, indicatorColor = Mint,
+                                    unselectedIconColor = Color.White.copy(alpha = .75f), unselectedTextColor = Color.White.copy(alpha = .75f),
+                                ),
+                            )
+                        }
+                    }
+                },
+            ) { padding ->
+                Row(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+                    if (wide) NavigationRail(containerColor = DarkGreen) {
+                        Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                            tabs.forEach {
+                                NavigationRailItem(
+                                    selected = tab == it, onClick = { tab = it },
+                                    icon = { Text(it.icon, fontSize = 21.sp) },
+                                    label = { Text(it.label, fontSize = 10.sp, maxLines = 1) },
+                                    modifier = Modifier.testTag("tab_${it.name}"),
+                                    colors = NavigationRailItemDefaults.colors(
+                                        selectedIconColor = DarkGreen, selectedTextColor = Color.White, indicatorColor = Mint,
+                                        unselectedIconColor = Color.White.copy(alpha = .75f), unselectedTextColor = Color.White.copy(alpha = .75f),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        Header { tab = Tab.PROFILE }
+                        if (state.scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        // Each tab starts at its own top.
+                        val listState = key(tab) { rememberLazyListState() }
+                        LazyColumn(
+                            Modifier.widthIn(max = 640.dp).fillMaxSize().align(Alignment.CenterHorizontally),
+                            state = listState,
+                            contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            when (tab) {
+                                Tab.HOME -> home(state, actions, today, { tab = it }, { showAdd = true })
+                                Tab.ADVISOR -> advisor(state, today)
+                                Tab.ACTIVITY -> transactions(state, actions)
+                                Tab.REPORTS -> reports(state, today)
+                                Tab.GOALS -> goals(state, actions, today) { showAdd = true }
+                                Tab.PROFILE -> profile(state, actions)
+                            }
+                        }
                     }
                 }
-            },
-        ) { padding ->
-            Box(Modifier.fillMaxSize()) {
-            LazyColumn(
-                Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
-                contentPadding = PaddingValues(bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item { Header { tab = Tab.PROFILE } }
-                when (tab) {
-                    Tab.HOME -> home(state, actions, today, { tab = it }, { showAdd = true })
-                    Tab.ADVISOR -> advisor(state, today)
-                    Tab.ACTIVITY -> transactions(state, actions)
-                    Tab.REPORTS -> reports(state, today)
-                    Tab.GOALS -> goals(state, actions, today) { showAdd = true }
-                    Tab.PROFILE -> profile(state, actions)
-                }
-            }
-            // Keeps the white status bar icons readable while scrolling.
-            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(DarkGreen))
             }
         }
         if (showAdd) AddDialog({ showAdd = false }) { actions.addSaving(it); showAdd = false }
     }
 }
+
+/** Small phones, or large system text. */
+@Composable
+private fun isCompact() = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 340
 
 @Composable
 private fun Header(onProfile: () -> Unit) {
@@ -255,7 +291,7 @@ private fun LazyListScope.home(
                         color = if (gap > 0) Red else DarkGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     )
                 }
-                Coins(Modifier.size(84.dp))
+                if (!isCompact()) Coins(Modifier.size(84.dp))
             }
         }
     }
@@ -268,10 +304,11 @@ private fun LazyListScope.home(
         }
     }
     item {
-        Row(side, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val compact = isCompact()
+        FlowRow(side, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = if (compact) 1 else 2) {
             listOf(Triple(JOB1, "Green Spoon", Green), Triple(JOB2, "Equity Bank", Blue)).forEach { (source, title, accent) ->
                 val rows = recentPay.filter { it.source == source && it.status == Status.COUNTED }
-                Panel(Modifier.weight(1f).clickable { go(Tab.ACTIVITY) }) {
+                Panel(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { go(Tab.ACTIVITY) }) {
                     Text(title, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(ksh(rows.sumOf { it.amount }), color = DarkGreen, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                     Text("${rows.size} payment(s) in 2 weeks", color = Muted, fontSize = 11.sp)
@@ -283,7 +320,7 @@ private fun LazyListScope.home(
         Panel(side) {
             SectionHeader("Two-week overview", "View report") { go(Tab.REPORTS) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Donut(estimate)
+                if (!isCompact()) Donut(estimate)
                 Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Legend("Can save", estimate.available, Green)
                     Legend("Expenses", estimate.essentials, Blue)
@@ -305,7 +342,7 @@ private fun LazyListScope.home(
         )
         Panel(side) {
             SectionHeader("Budget per 2 weeks", "Edit") { go(Tab.PROFILE) }
-            budget.chunked(3).forEach { row ->
+            budget.chunked(if (isCompact()) 2 else 3).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEach { (label, amount) ->
                         Column(Modifier.weight(1f)) {

@@ -1,6 +1,9 @@
 package com.smartsave.unaitas
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -135,6 +138,7 @@ private fun GoalLine(start: Double, end: Double, target: Double) {
 
 @Composable
 private fun CashFlow(state: UiState, today: LocalDate) {
+    val haptic = LocalHapticFeedback.current
     val months = Advisor.months(state.deposits, state.activities, today)
     var selected by rememberSaveable { mutableIntStateOf(months.lastIndex) }
     var open by rememberSaveable { mutableStateOf("") }
@@ -148,7 +152,7 @@ private fun CashFlow(state: UiState, today: LocalDate) {
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                         .background(if (index == selected) PaleGreen else Color.Transparent)
-                        .clickable { selected = index; open = "" }.padding(vertical = 6.dp),
+                        .clickable { haptic.performHapticFeedback(HapticFeedbackType.LongPress); selected = index; open = "" }.padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Canvas(Modifier.fillMaxWidth().height(100.dp).padding(horizontal = 6.dp)) {
@@ -170,7 +174,7 @@ private fun CashFlow(state: UiState, today: LocalDate) {
         if (slices.isEmpty()) Text("No outgoing messages recognised for this month.", color = Muted, fontSize = 13.sp)
         slices.forEach { slice ->
             val key = slice.kind.name
-            Column(Modifier.fillMaxWidth().clickable { open = if (open == key) "" else key }.padding(vertical = 4.dp)) {
+            Column(Modifier.fillMaxWidth().clickable { open = if (open == key) "" else key }.animateContentSize().heightIn(min = 48.dp).padding(vertical = 4.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     Text(key.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }, fontSize = 13.sp)
                     Text(money(slice.total), fontSize = 13.sp, fontWeight = FontWeight.Bold)

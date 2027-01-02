@@ -20,7 +20,18 @@ import java.time.LocalDate
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun screens() {
+    @Test fun phone() = screens("phone")
+
+    @Config(qualifiers = "w320dp-h568dp-xhdpi")
+    @Test fun smallPhone() = screens("small")
+
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    @Test fun landscape() = screens("landscape")
+
+    @Config(qualifiers = "w800dp-h1280dp-xhdpi")
+    @Test fun tablet() = screens("tablet")
+
+    private fun screens(device: String) {
         val today = LocalDate.of(2027, 1, 18)
         fun d(daysAgo: Long, source: String, amount: Double) = Deposit(
             "$daysAgo$source", source, amount,
@@ -31,10 +42,10 @@ class ScreenshotTest {
             smsAllowed = true,
         )
         compose.setContent { SmartSaveApp(state, Actions(), today) }
-        compose.onRoot().captureRoboImage("build/screenshots/home.png")
+        compose.onRoot().captureRoboImage("build/screenshots/$device-home.png")
         listOf("ADVISOR", "ACTIVITY", "REPORTS", "GOALS").forEach {
             compose.onNodeWithTag("tab_$it").performClick()
-            compose.onRoot().captureRoboImage("build/screenshots/${it.lowercase()}.png")
+            compose.onRoot().captureRoboImage("build/screenshots/$device-${it.lowercase()}.png")
         }
     }
 }
