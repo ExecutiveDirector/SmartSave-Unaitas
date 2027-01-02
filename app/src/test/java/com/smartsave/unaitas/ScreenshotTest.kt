@@ -32,7 +32,7 @@ class ScreenshotTest {
         )
         compose.setContent { SmartSaveApp(state, Actions(), today) }
         compose.onRoot().captureRoboImage("build/screenshots/home.png")
-        listOf("ACTIVITY", "REPORTS", "GOALS", "PROFILE").forEach {
+        listOf("ADVISOR", "ACTIVITY", "REPORTS", "GOALS").forEach {
             compose.onNodeWithTag("tab_$it").performClick()
             compose.onRoot().captureRoboImage("build/screenshots/${it.lowercase()}.png")
         }

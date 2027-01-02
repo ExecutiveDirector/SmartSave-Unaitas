@@ -12,6 +12,10 @@ Android savings companion for two income streams, Unaitas deposits, annual goals
 ## Savings estimate
 The Home screen estimates available savings from confirmed Green Spoon income after bike loan, rent, food, electricity, airtime and a cash reserve. Expense amounts are editable in Profile. Monthly expenses are prorated over 4.345 weeks. The estimate is not a transfer to Unaitas.
 
+## Advisor
+- A 0-100 money health score, prioritised tips, a weekly-savings simulator and tappable cash-flow charts.
+- Fixed rules run on the phone. This is general guidance, not licensed financial advice.
+
 ## Other features
 - Equity income remains a separate stream.
 - Money sent to Unaitas counts toward the savings goal, not income.

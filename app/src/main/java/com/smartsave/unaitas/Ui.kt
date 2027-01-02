@@ -55,22 +55,22 @@ class Actions(
     val saveSettings: (Settings) -> Unit = {},
 )
 
-private val Green = Color(0xFF087F75)
-private val DarkGreen = Color(0xFF12333B)
-private val PaleGreen = Color(0xFFE6F2F0)
-private val Yellow = Color(0xFFD9A441)
-private val Red = Color(0xFFB45B5B)
+internal val Green = Color(0xFF087F75)
+internal val DarkGreen = Color(0xFF12333B)
+internal val PaleGreen = Color(0xFFE6F2F0)
+internal val Yellow = Color(0xFFD9A441)
+internal val Red = Color(0xFFB45B5B)
 private val Page = Color(0xFFF4F6F8)
-private val Muted = Color(0xFF687782)
-private val Border = Color(0xFFE2E8EC)
-private val Mint = Color(0xFF8FD9A8)
+internal val Muted = Color(0xFF687782)
+internal val Border = Color(0xFFE2E8EC)
+internal val Mint = Color(0xFF8FD9A8)
 private val Blue = Color(0xFF3B74C4)
 
 fun ksh(amount: Double): String = "KSh " + NumberFormat.getNumberInstance(Locale("en", "KE"))
     .apply { maximumFractionDigits = if (amount % 1.0 == 0.0) 0 else 2 }.format(amount)
 
 private enum class Tab(val label: String, val icon: String) {
-    HOME("Dashboard", "⌂"), ACTIVITY("Transactions", "≡"), REPORTS("Reports", "▥"), GOALS("Goals", "◎"), PROFILE("Profile", "☺")
+    HOME("Dashboard", "⌂"), ADVISOR("Advisor", "✦"), ACTIVITY("Transactions", "≡"), REPORTS("Reports", "▥"), GOALS("Goals", "◎"), PROFILE("Profile", "☺")
 }
 
 @Composable
@@ -82,7 +82,7 @@ fun SmartSaveApp(state: UiState, actions: Actions, today: LocalDate = LocalDate.
             containerColor = Page,
             bottomBar = {
                 NavigationBar(containerColor = DarkGreen) {
-                    Tab.entries.forEach {
+                    Tab.entries.filter { it != Tab.PROFILE }.forEach {
                         NavigationBarItem(
                             selected = tab == it, onClick = { tab = it },
                             icon = { Text(it.icon, fontSize = 21.sp) },
@@ -106,6 +106,7 @@ fun SmartSaveApp(state: UiState, actions: Actions, today: LocalDate = LocalDate.
                 item { Header { tab = Tab.PROFILE } }
                 when (tab) {
                     Tab.HOME -> home(state, actions, today, { tab = it }, { showAdd = true })
+                    Tab.ADVISOR -> advisor(state, today)
                     Tab.ACTIVITY -> transactions(state, actions)
                     Tab.REPORTS -> reports(state, today)
                     Tab.GOALS -> goals(state, actions, today) { showAdd = true }
@@ -167,7 +168,7 @@ private fun Coins(modifier: Modifier) {
 }
 
 @Composable
-private fun Panel(modifier: Modifier = Modifier, color: Color = Color.White, content: @Composable ColumnScope.() -> Unit) {
+internal fun Panel(modifier: Modifier = Modifier, color: Color = Color.White, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = color),
@@ -176,10 +177,10 @@ private fun Panel(modifier: Modifier = Modifier, color: Color = Color.White, con
     ) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) }
 }
 
-private val side = Modifier.padding(horizontal = 14.dp)
+internal val side = Modifier.padding(horizontal = 14.dp)
 
 @Composable
-private fun Title(text: String) = Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DarkGreen)
+internal fun Title(text: String) = Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DarkGreen)
 
 @Composable
 private fun Badge(source: String) {
