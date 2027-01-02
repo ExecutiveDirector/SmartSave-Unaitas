@@ -32,4 +32,11 @@ class ActivityParserTest {
         assertNull(ActivityParser.parse("MPESA", "Failed. Ksh500.00 sent to JANE DOE"))
         assertNull(ActivityParser.parse("+254700000000", "Ksh500.00 sent to JANE DOE"))
     }
+
+    @Test fun paybillIsABillWithoutNumbers() {
+        val made = MoneyActivity("x", 85.0, 0L, FlowKind.TRANSFER, "SAMPLE  MOBILE LTD for account 000111")
+        assertEquals("SAMPLE MOBILE LTD", tidy(made).recipient)
+        assertEquals(FlowKind.BILL, tidy(made).kind)
+        assertEquals("JANE DOE", tidy(made.copy(recipient = "JANE  DOE 0700000000")).recipient)
+    }
 }

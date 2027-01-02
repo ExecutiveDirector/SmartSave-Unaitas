@@ -62,6 +62,17 @@ object ActivityParser {
     }
 }
 
+private val phone = Regex("\\s+(?:\\+?254|0)[0-9*]{8,}\\b")
+private val spaces = Regex("\\s+")
+
+/** Drops phone and account numbers from a payee name and marks paybills as bills. */
+fun tidy(a: MoneyActivity): MoneyActivity {
+    val paybill = a.recipient.contains(" for account", ignoreCase = true)
+    val name = a.recipient.split(Regex("(?i)\\s+for account"))[0].replace(phone, "").replace(spaces, " ").trim()
+    val kind = if (paybill && (a.kind == FlowKind.TRANSFER || a.kind == FlowKind.PURCHASE)) FlowKind.BILL else a.kind
+    return a.copy(recipient = name, kind = kind)
+}
+
 class ActivityStore(context: Context) {
     private val prefs = context.getSharedPreferences("smartsave_activity_v1", Context.MODE_PRIVATE)
     fun all(): List<MoneyActivity> = prefs.all.mapNotNull { (id, raw) ->
@@ -70,7 +81,7 @@ class ActivityStore(context: Context) {
         MoneyActivity(id, p[0].toDoubleOrNull() ?: return@mapNotNull null,
             p[1].toLongOrNull() ?: return@mapNotNull null,
             runCatching { FlowKind.valueOf(p[2]) }.getOrNull() ?: return@mapNotNull null, p[3], p[4])
-    }.sortedByDescending { it.date }
+    }.map(::tidy).sortedByDescending { it.date }
     fun addAll(found: List<MoneyActivity>): Int {
         val edit = prefs.edit()
         var added = 0
